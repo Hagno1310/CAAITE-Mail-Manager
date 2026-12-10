@@ -74,6 +74,12 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         snapshot = campaign["course_snapshot"]
         step = min(step or campaign["wizard_step"], campaign["wizard_step"])
         row_count, preview = rows_summary(engine, campaign["id"])
+        choice = request.session.get("sheet_choice")
+        if sheet_choice is None and choice and choice["campaign_id"] == campaign["id"]:
+            pending = request.app.state.pending_uploads.get(choice["token"], campaign["id"])
+            if pending is not None:
+                sheet_choice = {"token": choice["token"], "filename": pending.filename, "sheets": pending.sheets}
+                step = 3
         context = {
             "campaign": campaign,
             "template": template,
@@ -193,18 +199,25 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
                 c.execute(rows.insert(), [
                     {"campaign_id": campaign["id"], "row_number": n, "data": data} for n, data in upload.rows
                 ])
-        return RedirectResponse(f"/campaigns/{campaign['id']}", status_code=303)
+
+    def back_to_step3(request: Request, campaign_id: int, error: str | None = None):
+        """Post/Redirect/Get: lỗi đi qua session, F5 chỉ tải lại trang chứ không gửi lại file."""
+        if error:
+            request.session["flash_error"] = error
+        return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
 
     def read_and_save(request: Request, campaign: dict, filename: str, content: bytes, sheet: str | None = None):
         try:
             upload = recipients.read_recipient_file(filename, content, sheet)
         except recipients.SheetChoiceNeeded as e:
-            token = request.app.state.pending_uploads.put(campaign["id"], filename, content)
-            choice = {"token": token, "filename": filename, "sheets": e.sheets}
-            return draft_page(request, campaign, 3, sheet_choice=choice)
+            token = request.app.state.pending_uploads.put(campaign["id"], filename, content, e.sheets)
+            request.session["sheet_choice"] = {"campaign_id": campaign["id"], "token": token}
+            return back_to_step3(request, campaign["id"])
         except recipients.UploadError as e:
-            return draft_page(request, campaign, 3, error=str(e), status=400)
-        return save_upload(request, campaign, upload, filename)
+            return back_to_step3(request, campaign["id"], str(e))
+        save_upload(request, campaign, upload, filename)
+        request.session.pop("sheet_choice", None)
+        return back_to_step3(request, campaign["id"])
 
     @router.post("/{campaign_id:int}/upload")
     async def upload_file(request: Request, campaign_id: int):
@@ -216,7 +229,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         form = await request.form(max_files=1, max_fields=5)
         file = form.get("file")
         if not isinstance(file, UploadFile):
-            return draft_page(request, campaign, 3, error="Chưa chọn file", status=400)
+            return back_to_step3(request, campaign_id, "Chưa chọn file")
         content = await file.read(recipients.MAX_BYTES + 1)
         return read_and_save(request, campaign, file.filename or "", content)
 
@@ -225,13 +238,17 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         campaign = draft_or_409(request, campaign_id)
         pending = request.app.state.pending_uploads.get(token, campaign_id)
         if pending is None:
-            return draft_page(request, campaign, 3, status=400,
-                              error=f"File đã hết hạn chọn sheet ({recipients.PENDING_MINUTES_TEXT}) — upload lại")
-        filename, content = pending
-        response = read_and_save(request, campaign, filename, content, sheet)
-        if response.status_code == 303:  # đọc và lưu xong mới bỏ file khỏi RAM
-            request.app.state.pending_uploads.discard(token)
-        return response
+            request.session.pop("sheet_choice", None)
+            return back_to_step3(request, campaign_id,
+                                 f"File đã hết hạn chọn sheet ({recipients.PENDING_MINUTES_TEXT}) — upload lại")
+        try:
+            upload = recipients.read_recipient_file(pending.filename, pending.content, sheet)
+        except recipients.UploadError as e:  # giữ file: người dùng chọn sheet khác được
+            return back_to_step3(request, campaign_id, str(e))
+        save_upload(request, campaign, upload, pending.filename)
+        request.app.state.pending_uploads.discard(token)  # lưu xong mới bỏ file khỏi RAM
+        request.session.pop("sheet_choice", None)
+        return back_to_step3(request, campaign_id)
 
     @router.post("/{campaign_id:int}/delete")
     def delete(request: Request, campaign_id: int):

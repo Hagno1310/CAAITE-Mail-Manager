@@ -44,9 +44,10 @@ def test_csv_upload_shows_row_count_and_columns(client, cid):
 def test_xlsx_with_two_sheets_asks_for_sheet_then_saves_chosen_one(client, cid):
     content = xlsx({"K21": [HEADER, ["a@x.vn", "A"]], "K22": [HEADER, ["b@x.vn", "B"], ["c@x.vn", "C"]]})
     r = upload(client, cid, "ds.xlsx", content)
-    assert r.status_code == 200
-    assert "K21" in r.text and "K22" in r.text
-    token = re.search(r'name="token" value="([^"]+)"', r.text)[1]
+    assert r.status_code == 303  # Post/Redirect/Get: F5 không gửi lại file
+    page = summary(client, cid)
+    assert "K21" in page and "K22" in page
+    token = re.search(r'name="token" value="([^"]+)"', page)[1]
     r = client.post(f"/campaigns/{cid}/upload/sheet", data={"token": token, "sheet": "K22"})
     assert r.status_code == 303
     page = summary(client, cid)
@@ -64,18 +65,29 @@ def test_too_many_rows_is_refused_and_previous_upload_kept(client, cid):
     upload(client, cid, "cu.csv", csv_bytes("Email\na@x.vn\n"))
     big = "Email\n" + "".join(f"sv{i}@x.vn\n" for i in range(10_001))
     r = upload(client, cid, "lon.csv", csv_bytes(big))
-    assert r.status_code == 400 and "10.000" in r.text
-    assert "cu.csv" in summary(client, cid)
+    assert r.status_code == 303
+    page = summary(client, cid)
+    assert "10.000 dòng người nhận" in page and "cu.csv" in page
+    assert "10.000 dòng người nhận" not in summary(client, cid)  # thông báo chỉ hiện một lần
 
 
 def test_bad_file_shows_error_on_step3(client, cid):
     r = upload(client, cid, "ds.xls", b"\xd0\xcf\x11\xe0")
-    assert r.status_code == 400 and "Bước 3" in r.text and ".xlsx" in r.text
+    assert r.status_code == 303
+    page = summary(client, cid)
+    assert "Bước 3" in page and "Chỉ nhận file .xlsx" in page
 
 
 def test_expired_or_unknown_sheet_choice_asks_to_upload_again(client, cid):
     r = client.post(f"/campaigns/{cid}/upload/sheet", data={"token": "khong-co", "sheet": "K21"})
-    assert r.status_code == 400 and "upload lại" in r.text
+    assert r.status_code == 303 and "upload lại" in summary(client, cid)
+
+
+def test_sheet_chooser_survives_page_reload(client, cid):
+    content = xlsx({"K21": [HEADER, ["a@x.vn", "A"]], "K22": [HEADER, ["b@x.vn", "B"]]})
+    upload(client, cid, "ds.xlsx", content)
+    assert "K22" in summary(client, cid)
+    assert "K22" in summary(client, cid)  # F5 vẫn còn màn chọn sheet (file còn trong RAM)
 
 
 def test_can_go_back_to_step2(client, cid):

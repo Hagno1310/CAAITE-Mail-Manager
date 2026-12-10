@@ -125,11 +125,31 @@ def test_sheet_chooser_stops_counting_at_limit():
 def test_pending_upload_survives_a_failed_sheet_read_and_has_a_memory_cap():
     pending = recipients.PendingUploads()
     token = pending.put(1, "a.xlsx", b"x")
-    assert pending.get(token, 1) == ("a.xlsx", b"x")
-    assert pending.get(token, 1) == ("a.xlsx", b"x")  # chưa xoá cho tới khi đọc thành công
+    assert pending.get(token, 1).content == b"x"
+    assert pending.get(token, 1).filename == "a.xlsx"  # chưa xoá cho tới khi đọc thành công
     pending.discard(token)
     assert pending.get(token, 1) is None
     assert pending.get(pending.put(2, "b.xlsx", b"y"), 1) is None  # sai đợt gửi
     tokens = [pending.put(3, "c.xlsx", b"z" * (recipients.PENDING_MAX_BYTES // 3 + 1)) for _ in range(4)]
     assert pending.get(tokens[0], 3) is None  # bản cũ nhất bị bỏ khi vượt giới hạn RAM
     assert pending.get(tokens[-1], 3) is not None
+
+
+def test_xlsx_that_expands_too_much_is_refused(monkeypatch):
+    monkeypatch.setattr(recipients, "MAX_XLSX_UNCOMPRESSED", 200_000)
+    content = xlsx({"DS": [["Email", "Ghi chú"]] + [[f"sv{i}@x.vn", "a" * 1000 + str(i)] for i in range(300)]})
+    assert len(content) < 200_000  # nén rất nhỏ nhưng giải nén lớn
+    with pytest.raises(recipients.UploadError, match="quá lớn khi giải nén"):
+        recipients.read_recipient_file("ds.xlsx", content)
+
+
+@pytest.mark.parametrize("header", ["Số điện thoại", "SĐT", "sdt", "Phone", "Mobile", "Điện thoại"])
+def test_phone_numbers_get_back_their_leading_zero(header):
+    content = xlsx({"DS": [["Email", header], ["a@x.vn", 912345678], ["b@x.vn", "0987654321"], ["c@x.vn", 2438123456]]})
+    phones = [r[1][header] for r in recipients.read_recipient_file("ds.xlsx", content).rows]
+    assert phones == ["0912345678", "0987654321", "2438123456"]
+
+
+def test_nine_digit_numbers_in_other_columns_are_left_alone():
+    content = xlsx({"DS": [["Email", "Mã sinh viên"], ["a@x.vn", 912345678]]})
+    assert recipients.read_recipient_file("ds.xlsx", content).rows[0][1]["Mã sinh viên"] == "912345678"
