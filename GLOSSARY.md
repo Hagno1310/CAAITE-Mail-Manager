@@ -35,6 +35,10 @@ _Avoid_: chiến dịch, batch, lượt gửi
 **Nháp** (`draft`):
 Đợt gửi chưa bấm gửi. Nội dung vẫn còn thay đổi theo mẫu mail và dữ liệu đã chọn.
 
+**Khoá học đã chốt** (`course_snapshot`):
+Dữ liệu khoá học lưu lại lúc chọn khoá ở bước 2 của đợt gửi; không tự đổi theo Moodle, chỉ đổi khi người dùng bấm lấy lại.
+_Avoid_: bản chụp khoá học
+
 **Bản chụp** (`snapshot`):
 Nội dung của đợt gửi (tiêu đề, HTML, bảng map, dữ liệu khoá học), được cố định lúc bấm gửi. Mail gửi đi phải giống hệt bản đã xem trước.
 

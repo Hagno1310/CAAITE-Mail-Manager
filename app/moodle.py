@@ -85,6 +85,26 @@ def normalize_course(raw: dict, moodle_url: str) -> Course:
     return Course(raw["id"], raw.get("categoryid"), int(raw.get("startdate") or 0), fields)
 
 
+def course_snapshot(course: Course) -> dict:
+    """Course → dữ liệu khoá học đã chốt (lưu jsonb). Ghi lại trường nào là HTML để đọc lại đúng kiểu."""
+    return {
+        "id": course.id,
+        "category_id": course.category_id,
+        "startdate_ts": course.startdate_ts,
+        "fields": {k: str(v) for k, v in course.fields.items()},
+        "html_fields": sorted(k for k, v in course.fields.items() if isinstance(v, Markup)),
+    }
+
+
+def snapshot_values(snapshot: dict) -> dict:
+    """Dữ liệu khoá học đã chốt → giá trị để render: trường HTML (đã làm sạch lúc chốt) là Markup, còn lại là chữ thuần.
+
+    Chỉ các khoá server ghi trong `html_fields` lúc chốt mới được coi là HTML an toàn.
+    """
+    html_fields = set(snapshot.get("html_fields", []))
+    return {k: Markup(v) if k in html_fields else v for k, v in snapshot["fields"].items()}
+
+
 class MoodleError(Exception):
     """Lỗi khi gọi Moodle; thông điệp dành cho người dùng."""
 
@@ -134,6 +154,10 @@ class MoodleClient:
         self._cache[function] = (self.clock(), data)
         return data
 
+    def refresh(self) -> None:
+        """Bỏ cache: lần gọi sau lấy dữ liệu mới từ Moodle."""
+        self._cache.clear()
+
     def courses(self) -> list[Course]:
         """Khoá đang hiển thị (bỏ khoá site id=1): khai giảng từ hôm nay trở đi lên đầu (tăng dần), rồi khoá đã khai giảng (mới trước)."""
         data = self._call("core_course_get_courses_by_field")
@@ -146,6 +170,10 @@ class MoodleClient:
         upcoming = sorted((c for c in courses if c.startdate_ts >= today), key=lambda c: c.startdate_ts)
         started = sorted((c for c in courses if c.startdate_ts < today), key=lambda c: -c.startdate_ts)
         return upcoming + started
+
+    def course(self, course_id: int) -> Course | None:
+        """Khoá đang hiển thị có id này, hoặc None (đã xoá/ẩn)."""
+        return next((c for c in self.courses() if c.id == course_id), None)
 
     def categories(self) -> list[dict]:
         return [

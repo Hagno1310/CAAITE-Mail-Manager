@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ campaign.name }} · MailTools{% endblock %}
+{% block head %}
+<style>
+  .card { border: 1px solid #ddd; padding: .8rem 1rem; border-radius: 6px; margin: .8rem 0; max-width: 46rem; }
+  .muted { color: #666; } .error { color: #c62828; }
+  #course-list { max-height: 22rem; overflow: auto; border: 1px solid #ddd; padding: .4rem; max-width: 46rem; }
+  #course-list label { display: block; padding: .3rem; } #course-list label:hover { background: #f4f4f4; }
+</style>
+{% endblock %}
+{% block content %}
+<p><a href="/campaigns">← Đợt gửi</a></p>
+<h1>{{ campaign.name }}</h1>
+<p class="muted">Nháp · Bước 1: mẫu mail <strong>{{ template.name }}</strong>{% if template.archived_at %} (đã lưu trữ){% endif %}</p>
+
+<h2>Bước 2: chọn khoá học</h2>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+{% if course %}
+<div class="card">
+  <strong>{{ course.course_fullname }}</strong> ({{ course.course_shortname }})<br>
+  Danh mục: {{ course.course_category }} · Khai giảng: {{ course.course_startdate or "(chưa đặt)" }}
+  {% if course.course_enddate %} · Kết thúc: {{ course.course_enddate }}{% endif %}<br>
+  <span class="muted">Dữ liệu đã chốt lúc chọn, không tự đổi theo Moodle.</span>
+  <form method="post" action="/campaigns/{{ campaign.id }}/course/refresh" style="margin-top:.5rem">
+    <button type="submit">Lấy lại dữ liệu từ Moodle</button>
+  </form>
+</div>
+<p class="muted">Bước 3 (upload người nhận) sẽ có ở ticket #8.</p>
+{% endif %}
+
+{% if not moodle_ready %}
+<p class="error">{{ not_configured }}</p>
+{% else %}
+<form method="post" action="/campaigns/{{ campaign.id }}/course">
+  <p>
+    <input type="search" id="q" placeholder="Tìm khoá học (không cần dấu)…" style="width:22rem">
+    <select id="category"><option value="">Tất cả danh mục</option></select>
+  </p>
+  <div id="course-list" aria-live="polite">Đang tải…</div>
+  <p><button type="submit">{{ "Đổi sang khoá đã chọn" if course else "Chọn khoá học" }}</button></p>
+</form>
+<script>
+  const list = document.getElementById("course-list");
+  const q = document.getElementById("q");
+  const category = document.getElementById("category");
+  const chosen = {{ campaign.course_id | tojson }};
+  let timer, categoriesLoaded = false;
+
+  async function load() {
+    const params = new URLSearchParams({ q: q.value });
+    if (category.value) params.set("category", category.value);
+    const r = await fetch("/moodle/courses?" + params);
+    const data = await r.json();
+    if (!r.ok) { list.textContent = data.detail || "Không tải được danh sách khoá học"; return; }
+    if (!categoriesLoaded) {
+      for (const c of data.categories) category.add(new Option(c.name, c.id));
+      categoriesLoaded = true;
+    }
+    list.replaceChildren();
+    if (!data.courses.length) { list.textContent = "Không có khoá học phù hợp"; return; }
+    for (const c of data.courses) {
+      const label = document.createElement("label");
+      const radio = Object.assign(document.createElement("input"), { type: "radio", name: "course_id", value: c.id, required: true, checked: c.id === chosen });
+      const title = document.createElement("strong");
+      title.textContent = " " + c.course_fullname;
+      const meta = document.createElement("span");
+      meta.className = "muted";
+      meta.textContent = ` — ${c.course_category} · khai giảng ${c.course_startdate || "(chưa đặt)"}`;
+      label.append(radio, title, meta);
+      list.append(label);
+    }
+  }
+  q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 300); });
+  category.addEventListener("change", load);
+  load();
+</script>
+{% endif %}
+{% endblock %}

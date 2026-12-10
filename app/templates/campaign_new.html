@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Tạo đợt gửi · MailTools{% endblock %}
+{% block content %}
+<p><a href="/campaigns">← Đợt gửi</a></p>
+<h1>Tạo đợt gửi — Bước 1: chọn mẫu mail</h1>
+{% if error %}<p role="alert" style="color:#c62828">{{ error }}</p>{% endif %}
+{% if mail_templates %}
+<form method="post" action="/campaigns">
+  <label for="name"><strong>Tên đợt gửi</strong> (để trống: tự đặt theo tên mẫu + ngày)</label><br>
+  <input type="text" id="name" name="name" style="width:30rem"><br><br>
+  <fieldset>
+    <legend>Mẫu mail</legend>
+    {% for t in mail_templates %}
+      <label><input type="radio" name="template_id" value="{{ t.id }}" required> {{ t.name }} — <em>{{ t.subject }}</em></label><br>
+    {% endfor %}
+  </fieldset>
+  <p><button type="submit">Tạo nháp và chọn khoá học →</button></p>
+</form>
+{% else %}
+<p>Chưa có mẫu mail đang dùng. <a href="/templates/new">Tạo mẫu mail</a> trước.</p>
+{% endif %}
+{% endblock %}

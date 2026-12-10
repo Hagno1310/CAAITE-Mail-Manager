@@ -348,7 +348,10 @@ Job hằng ngày (chạy trong worker): xoá `campaign_recipients` của các ca
 | `POST /templates/preview` | Render với dữ liệu mẫu (JSON; dùng được cả khi mẫu chưa lưu) |
 | `POST /templates/{id}/archive` · `/restore` | Lưu trữ / khôi phục |
 | `GET /moodle/courses?q=&category=` | Danh sách khoá học (JSON) |
-| `POST /campaigns` | Tạo bản nháp (template + khoá học) |
+| `GET /campaigns/new` · `POST /campaigns` | Bước 1: chọn mẫu mail → tạo nháp |
+| `GET /campaigns/{id}` | Mở nháp ở đúng bước đang làm |
+| `POST /campaigns/{id}/course` · `/course/refresh` | Bước 2: chốt khoá học / lấy lại dữ liệu từ Moodle |
+| `POST /campaigns/{id}/delete` | Xoá nháp (chỉ nháp) |
 | `POST /campaigns/{id}/recipients` | Upload Excel → trả về danh sách sheet/cột |
 | `POST /campaigns/{id}/mapping` | Lưu map + chạy kiểm tra (mục 4.2 bước 5) |
 | `GET /campaigns/{id}/preview?i=` | Render mail cho người nhận thứ i |

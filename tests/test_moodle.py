@@ -152,3 +152,34 @@ def test_failures_are_not_cached():
     with pytest.raises(moodle.MoodleError):
         client.courses()
     assert [c.id for c in client.courses()] == [7, 10, 8]
+
+
+# --- Bản chụp khoá học (lưu JSON vào DB rồi đọc lại để render) ---
+
+def test_snapshot_round_trip_keeps_html_fields_safe_and_text_escaped():
+    import json
+
+    from app import render
+
+    course = moodle.normalize_course({**raw(7), "fullname": "AI &lt;cơ bản&gt;"}, MOODLE_URL)  # Moodle escape sẵn
+    stored = json.loads(json.dumps(moodle.course_snapshot(course)))  # như lưu jsonb rồi đọc lại
+    values = moodle.snapshot_values(stored)
+    mail = render.render_mail("x", "<h1>{{course_fullname}}</h1>{{course_summary}}{{unsubscribe_url}}", values, "#")
+    assert "<h1>AI &lt;cơ bản&gt;</h1>" in mail.html
+    assert "<b>học máy</b>" in mail.html
+
+
+def test_snapshot_keeps_course_id_and_fields():
+    course = moodle.normalize_course(raw(7), MOODLE_URL)
+    snap = moodle.course_snapshot(course)
+    assert snap["id"] == 7
+    assert moodle.snapshot_values(snap)["course_startdate"] == "02/03/2026"
+
+
+def test_refresh_drops_cache():
+    fake = FakeMoodle()
+    client = make_client(fake)
+    client.courses()
+    client.refresh()
+    client.courses()
+    assert len(fake.calls) == 2

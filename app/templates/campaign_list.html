@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Đợt gửi · MailTools{% endblock %}
+{% block content %}
+<h1>Đợt gửi</h1>
+<p><strong>Nháp</strong> · <a href="/campaigns/new">+ Tạo đợt gửi</a></p>
+{% if drafts %}
+<table class="list">
+  <thead><tr><th>Tên</th><th>Mẫu mail</th><th>Khoá học</th><th>Người tạo</th><th>Tạo lúc</th><th></th></tr></thead>
+  <tbody>
+  {% for d in drafts %}
+    <tr>
+      <td><a href="/campaigns/{{ d.id }}">{{ d.name }}</a></td>
+      <td>{{ d.template_name or "" }}</td>
+      <td>{{ d.course_snapshot.fields.course_fullname if d.course_snapshot else "(chưa chọn)" }}</td>
+      <td>{{ d.created_by or "" }}</td>
+      <td>{{ d.created_at | vn_datetime }}</td>
+      <td>
+        <form method="post" action="/campaigns/{{ d.id }}/delete" onsubmit="return confirm('Xoá hẳn nháp này?')">
+          <button type="submit">Xoá</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Chưa có đợt gửi nháp nào.</p>
+{% endif %}
+{% endblock %}
