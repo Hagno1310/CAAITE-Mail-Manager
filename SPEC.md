@@ -89,7 +89,7 @@ RECIPIENT_RETENTION_DAYS=180
 
 1. **Tạo template**: nhập tên, tiêu đề mail, upload file `.html` hoặc dán HTML.
 2. Màn hình sửa có 2 cột: bên trái là khung sửa code HTML, bên phải là preview (iframe `srcdoc`, render với dữ liệu mẫu).
-3. Tool tự phát hiện mọi biến `{{ten_bien}}` trong **tiêu đề và HTML** (dùng `jinja2.meta.find_undeclared_variables`) và liệt kê ra.
+3. Tool tự phát hiện mọi biến `{{ten_bien}}` trong **tiêu đề và HTML** (duyệt cây cú pháp Jinja; từ chối dấu chấm, filter, `{% %}`, `{# #}`) và liệt kê ra.
 4. **Kiểm tra khi lưu**:
    - Template không có `{{unsubscribe_url}}` → **không cho lưu**.
    - Có `<img src>` hoặc `url()` dùng đường dẫn tương đối/`file://`/`data:` lớn → cảnh báo (vẫn cho lưu).
@@ -208,7 +208,7 @@ GET {MOODLE_URL}/webservice/rest/server.php
 
 ### Escape dữ liệu
 
-Jinja2 bật `autoescape`: mọi giá trị text (từ Excel, giá trị cố định, trường text của khoá học) đều được escape HTML. Chỉ `course_summary` được đánh dấu safe, sau khi đã làm sạch. Tiêu đề mail render bằng một environment riêng, không escape, và bỏ ký tự xuống dòng.
+Jinja2 bật `autoescape`: mọi giá trị text (từ Excel, giá trị cố định, trường text của khoá học) đều được escape HTML. Chỉ `course_summary` được đánh dấu safe, sau khi đã làm sạch. Tiêu đề mail render bằng một environment riêng, không escape, và bỏ mọi loại ký tự xuống dòng. Giá trị rỗng/None coi như thiếu. Escape không chặn được URL `javascript:` trong `href="{{...}}"`; chấp nhận vì dữ liệu do nhân viên cung cấp.
 
 ## 6. Gửi mail
 
