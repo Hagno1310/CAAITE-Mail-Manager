@@ -1,0 +1,52 @@
+import pytest
+
+from app.config import ConfigError, load_settings
+from tests.support import BASE_ENV as BASE
+
+
+
+def test_missing_required_vars_are_all_named():
+    with pytest.raises(ConfigError) as e:
+        load_settings({"APP_ENV": "dev"})
+    msg = str(e.value)
+    for name in ["APP_BASE_URL", "SECRET_KEY", "DATABASE_URL", "DEV_MAIL_REDIRECT"]:
+        assert name in msg
+
+
+def test_blank_value_counts_as_missing():
+    with pytest.raises(ConfigError, match="SECRET_KEY"):
+        load_settings({**BASE, "SECRET_KEY": "  "})
+
+
+def test_dev_mail_redirect_only_required_in_dev():
+    env = {**BASE, "APP_ENV": "prod"}
+    del env["DEV_MAIL_REDIRECT"]
+    assert load_settings(env).app_env == "prod"
+
+
+def test_invalid_app_env_rejected():
+    with pytest.raises(ConfigError, match="APP_ENV"):
+        load_settings({**BASE, "APP_ENV": "production"})
+
+
+def test_defaults_from_spec():
+    s = load_settings(BASE)
+    assert s.smtp_port == 587
+    assert s.send_rate_per_sec == 10
+    assert s.dev_max_per_campaign == 5
+    assert s.recipient_retention_days == 180
+    assert s.ses_configuration_set == "mailtools"
+
+
+def test_non_integer_number_rejected():
+    with pytest.raises(ConfigError, match="SEND_RATE_PER_SEC"):
+        load_settings({**BASE, "SEND_RATE_PER_SEC": "mười"})
+
+
+def test_allowed_emails_parsed_lowercase_and_trimmed():
+    s = load_settings({**BASE, "ALLOWED_EMAILS": " A@Gmail.com, b@ptitai.org ,,"})
+    assert s.allowed_emails == frozenset({"a@gmail.com", "b@ptitai.org"})
+
+
+def test_allowed_emails_empty_by_default():
+    assert load_settings(BASE).allowed_emails == frozenset()

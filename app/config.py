@@ -1,0 +1,84 @@
+"""Cấu hình từ biến môi trường (SPEC mục 3)."""
+
+import os
+from dataclasses import dataclass
+from typing import Mapping
+
+
+class ConfigError(Exception):
+    pass
+
+
+# Bắt buộc ngay từ #1. Biến Google/SMTP/Moodle chuyển sang bắt buộc ở ticket dùng chúng (#2, #12, #5).
+REQUIRED = ["APP_ENV", "APP_BASE_URL", "SECRET_KEY", "DATABASE_URL"]
+
+
+@dataclass(frozen=True)
+class Settings:
+    app_env: str
+    app_base_url: str
+    secret_key: str
+    database_url: str
+    google_client_id: str
+    google_client_secret: str
+    allowed_emails: frozenset[str]
+    smtp_host: str
+    smtp_port: int
+    smtp_user: str
+    smtp_pass: str
+    mail_from: str
+    mail_reply_to: str
+    ses_configuration_set: str
+    send_rate_per_sec: int
+    moodle_url: str
+    moodle_token: str
+    dev_mail_redirect: str
+    dev_max_per_campaign: int
+    recipient_retention_days: int
+
+    @property
+    def is_dev(self) -> bool:
+        return self.app_env == "dev"
+
+
+def load_settings(env: Mapping[str, str] | None = None) -> Settings:
+    env = os.environ if env is None else env
+
+    def get_str(k: str, d: str = "") -> str:
+        return (env.get(k) or d).strip()
+
+    required = REQUIRED + (["DEV_MAIL_REDIRECT"] if get_str("APP_ENV") == "dev" else [])
+    missing = [k for k in required if not get_str(k)]
+    if missing:
+        raise ConfigError(f"Thiếu biến môi trường bắt buộc: {', '.join(missing)}. Xem .env.example và docs/SETUP.md")
+    if get_str("APP_ENV") not in ("dev", "prod"):
+        raise ConfigError(f"APP_ENV phải là 'dev' hoặc 'prod', đang là {get_str('APP_ENV')!r}")
+
+    def get_int(k: str, d: int) -> int:
+        try:
+            return int(get_str(k, str(d)))
+        except ValueError:
+            raise ConfigError(f"{k} phải là số nguyên, đang là {get_str(k)!r}") from None
+
+    return Settings(
+        app_env=get_str("APP_ENV"),
+        app_base_url=get_str("APP_BASE_URL").rstrip("/"),
+        secret_key=get_str("SECRET_KEY"),
+        database_url=get_str("DATABASE_URL"),
+        google_client_id=get_str("GOOGLE_CLIENT_ID"),
+        google_client_secret=get_str("GOOGLE_CLIENT_SECRET"),
+        allowed_emails=frozenset(e.strip().lower() for e in get_str("ALLOWED_EMAILS").split(",") if e.strip()),
+        smtp_host=get_str("SMTP_HOST"),
+        smtp_port=get_int("SMTP_PORT", 587),
+        smtp_user=get_str("SMTP_USER"),
+        smtp_pass=get_str("SMTP_PASS"),
+        mail_from=get_str("MAIL_FROM"),
+        mail_reply_to=get_str("MAIL_REPLY_TO"),
+        ses_configuration_set=get_str("SES_CONFIGURATION_SET", "mailtools"),
+        send_rate_per_sec=get_int("SEND_RATE_PER_SEC", 10),
+        moodle_url=get_str("MOODLE_URL").rstrip("/"),
+        moodle_token=get_str("MOODLE_TOKEN"),
+        dev_mail_redirect=get_str("DEV_MAIL_REDIRECT"),
+        dev_max_per_campaign=get_int("DEV_MAX_PER_CAMPAIGN", 5),
+        recipient_retention_days=get_int("RECIPIENT_RETENTION_DAYS", 180),
+    )

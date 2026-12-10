@@ -42,7 +42,7 @@ Giúp nhân viên Trung tâm gửi mail giới thiệu khoá học tới ~2000 n
 | `/unsubscribe/*` | Public (người nhận mail) |
 | `/webhooks/ses` | Public (AWS SNS), có xác thực chữ ký SNS |
 | `/public/course-images/*` | Public (ảnh khoá học hiển thị trong mail) |
-| Mọi đường dẫn khác | Phải đăng nhập Google, email thuộc domain Trung tâm (`ALLOWED_GOOGLE_DOMAIN`) |
+| Mọi đường dẫn khác | Phải đăng nhập Google bằng email có trong `ALLOWED_EMAILS` |
 
 Chỉ có một vai trò người dùng. Mọi hành động ghi lại `created_by`/`sent_by` (email người đăng nhập).
 
@@ -53,12 +53,12 @@ APP_ENV=dev                         # dev | prod
 APP_BASE_URL=https://mail.<domain>  # dùng để sinh link unsubscribe, ảnh
 SECRET_KEY=...                      # session + ký token unsubscribe (HMAC)
 
-DATABASE_URL=postgresql://...
+DATABASE_URL=postgresql+psycopg://...   # driver psycopg 3
 
 # Google OAuth
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
-ALLOWED_GOOGLE_DOMAIN=<domain-trung-tâm>
+ALLOWED_EMAILS=a@gmail.com,b@ptitai.org   # danh sách email được đăng nhập
 
 # SES SMTP (đã có sẵn)
 SMTP_HOST=email-smtp.<region>.amazonaws.com
