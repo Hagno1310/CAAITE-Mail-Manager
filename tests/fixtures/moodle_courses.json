@@ -1,5 +1,5 @@
 {
- "_note": "FIXTURE TẠM dựng theo cấu trúc core_course_get_courses_by_field (Moodle 4.x). Thay bằng response thật khi có MOODLE_TOKEN.",
+ "_note": "Trường hợp biên dựng tay (entity, pluginfile, checkbox fee, danh mục con...). Dữ liệu thật: moodle_real_courses.json.",
  "courses": [
   {
    "id": 1,

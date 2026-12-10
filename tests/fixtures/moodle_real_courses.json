@@ -1,0 +1,777 @@
+{
+ "courses": [
+  {
+   "id": 1,
+   "fullname": "Trung tâm Đào tạo Trí tuệ Nhân tạo Chuyên Sâu PTIT",
+   "displayname": "Trung tâm Đào tạo Trí tuệ Nhân tạo Chuyên Sâu PTIT",
+   "shortname": "CAAITE",
+   "courseimage": "https://courses.ptitai.org/pluginfile.php/2/course/generated/course.svg",
+   "categoryid": 0,
+   "categoryname": "",
+   "sortorder": 1,
+   "summary": "CAAITE PTIT",
+   "summaryformat": 1,
+   "summaryfiles": [],
+   "overviewfiles": [],
+   "showactivitydates": false,
+   "showcompletionconditions": null,
+   "enrollmentmethods": [],
+   "customfields": [
+    {
+     "name": "Hiện trên landing",
+     "shortname": "show_on_landing",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Đường dẫn trên landing",
+     "shortname": "landing_slug",
+     "type": "text",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Mô tả ngắn (landing)",
+     "shortname": "short_description",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Kỹ năng đạt được (landing)",
+     "shortname": "skills",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Đối tượng học (landing)",
+     "shortname": "audience",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Form đăng ký: hỏi mã sinh viên",
+     "shortname": "form_student_code",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Form đăng ký: hỏi lời nhắn",
+     "shortname": "form_message",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Link form đăng ký",
+     "shortname": "registration_form_url",
+     "type": "text",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Ảnh cover (landing)",
+     "shortname": "cover_image",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Thẻ nổi ở ảnh (landing)",
+     "shortname": "hero_tags",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    }
+   ],
+   "format": "site",
+   "showgrades": 1,
+   "newsitems": 3,
+   "startdate": 0,
+   "enddate": 0,
+   "maxbytes": 0,
+   "showreports": 0,
+   "visible": 1,
+   "groupmode": 0,
+   "groupmodeforce": 0,
+   "defaultgroupingid": 0,
+   "enablecompletion": 0,
+   "completionnotify": 0,
+   "lang": "",
+   "theme": "",
+   "marker": 0,
+   "filters": [
+    {
+     "filter": "displayh5p",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "activitynames",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "mathjaxloader",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "emoticon",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "urltolink",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "mediaplugin",
+     "localstate": 0,
+     "inheritedstate": 1
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "fullname": "Ứng dụng GenAI trong Marketing số ",
+   "displayname": "Ứng dụng GenAI trong Marketing số ",
+   "shortname": "GenAI in Marketing",
+   "courseimage": "https://courses.ptitai.org/pluginfile.php/46/course/overviewfiles/marketing_ai_thumbnail.png",
+   "categoryid": 2,
+   "categoryname": "Marketing &amp; AI · Thiết kế AI",
+   "sortorder": 20001,
+   "summary": "<div>\r\n<div>Khóa học xây dựng cho bạn quy trình làm marketing cùng AI tạo sinh, từ sản xuất nội dung và hình ảnh cho tới video ngắn và tự động hóa công việc. Sau bốn buổi, bạn có một bộ công cụ và cách làm việc đủ vững để áp dụng ngay vào chiến dịch thật.</div>\r\n</div>",
+   "summaryformat": 1,
+   "summaryfiles": [],
+   "overviewfiles": [
+    {
+     "filename": "marketing_ai_thumbnail.png",
+     "filepath": "/",
+     "filesize": 2004460,
+     "fileurl": "https://courses.ptitai.org/webservice/pluginfile.php/46/course/overviewfiles/marketing_ai_thumbnail.png",
+     "timemodified": 1784793870,
+     "mimetype": "image/png"
+    }
+   ],
+   "showactivitydates": true,
+   "showcompletionconditions": true,
+   "enrollmentmethods": [
+    "manual",
+    "wallet"
+   ],
+   "customfields": [
+    {
+     "name": "Hiện trên landing",
+     "shortname": "show_on_landing",
+     "type": "checkbox",
+     "valueraw": 1,
+     "value": "Có"
+    },
+    {
+     "name": "Đường dẫn trên landing",
+     "shortname": "landing_slug",
+     "type": "text",
+     "valueraw": "marketing-ai",
+     "value": "marketing-ai"
+    },
+    {
+     "name": "Mô tả ngắn (landing)",
+     "shortname": "short_description",
+     "type": "textarea",
+     "valueraw": "<p>Dùng AI tạo sinh để làm nội dung, hình ảnh, video ngắn và tự động hóa công việc marketing. Sau 4 buổi, áp dụng được ngay vào chiến dịch thật.</p>",
+     "value": "<p>Dùng AI tạo sinh để làm nội dung, hình ảnh, video ngắn và tự động hóa công việc marketing. Sau 4 buổi, áp dụng được ngay vào chiến dịch thật.</p>"
+    },
+    {
+     "name": "Kỹ năng đạt được (landing)",
+     "shortname": "skills",
+     "type": "textarea",
+     "valueraw": "<p><strong>Sản xuất content bằng AI | </strong>Viết bài, kịch bản và ý tưởng chiến dịch bằng kỹ thuật prompting bài bản. Bạn rút ngắn thời gian làm content từ vài giờ xuống còn vài phút.</p>\r\n<p><strong>Tạo ảnh và video ngắn | </strong>Tự sản xuất hình ảnh và short-form video bằng AI. Bạn chủ động ra sản phẩm trực quan mà không phụ thuộc đội thiết kế hay quay dựng.</p>\r\n<p><strong>Dựng portfolio online | </strong>Dùng công cụ no-code tạo website và tối ưu landing page. Bạn có sản phẩm thật để gây ấn tượng khi ứng tuyển hoặc chạy chiến dịch.</p>\r\n<p><strong>Tự động hóa quy trình | </strong>Xây dựng luồng tự động hóa công việc với AI Agent và n8n. Bạn giải phóng thời gian khỏi việc lặp đi lặp lại để tập trung vào chiến lược.</p>",
+     "value": "<p><strong>Sản xuất content bằng AI | </strong>Viết bài, kịch bản và ý tưởng chiến dịch bằng kỹ thuật prompting bài bản. Bạn rút ngắn thời gian làm content từ vài giờ xuống còn vài phút.</p>\r\n<p><strong>Tạo ảnh và video ngắn | </strong>Tự sản xuất hình ảnh và short-form video bằng AI. Bạn chủ động ra sản phẩm trực quan mà không phụ thuộc đội thiết kế hay quay dựng.</p>\r\n<p><strong>Dựng portfolio online | </strong>Dùng công cụ no-code tạo website và tối ưu landing page. Bạn có sản phẩm thật để gây ấn tượng khi ứng tuyển hoặc chạy chiến dịch.</p>\r\n<p><strong>Tự động hóa quy trình | </strong>Xây dựng luồng tự động hóa công việc với AI Agent và n8n. Bạn giải phóng thời gian khỏi việc lặp đi lặp lại để tập trung vào chiến lược.</p>"
+    },
+    {
+     "name": "Đối tượng học (landing)",
+     "shortname": "audience",
+     "type": "textarea",
+     "valueraw": "<p>Sinh viên sắp ra trường ngành marketing và muốn hồ sơ nổi bật giữa hàng trăm ứng viên giống nhau.</p>\r\n<p>Bạn đang đi làm và thấy AI thay đổi cách làm marketing từng ngày, không muốn bị bỏ lại phía sau.</p>\r\n<p>Bạn tự làm marketing cho shop hoặc dự án riêng và muốn tiết kiệm thời gian, chi phí thuê ngoài.</p>\r\n<p>Bạn đã thử những công cụ GenAI nhưng kết quả còn nhạt, muốn dùng AI bài bản để ra sản phẩm dùng được ngay.</p>",
+     "value": "<p>Sinh viên sắp ra trường ngành marketing và muốn hồ sơ nổi bật giữa hàng trăm ứng viên giống nhau.</p>\r\n<p>Bạn đang đi làm và thấy AI thay đổi cách làm marketing từng ngày, không muốn bị bỏ lại phía sau.</p>\r\n<p>Bạn tự làm marketing cho shop hoặc dự án riêng và muốn tiết kiệm thời gian, chi phí thuê ngoài.</p>\r\n<p>Bạn đã thử những công cụ GenAI nhưng kết quả còn nhạt, muốn dùng AI bài bản để ra sản phẩm dùng được ngay.</p>"
+    },
+    {
+     "name": "Form đăng ký: hỏi mã sinh viên",
+     "shortname": "form_student_code",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Form đăng ký: hỏi lời nhắn",
+     "shortname": "form_message",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Link form đăng ký",
+     "shortname": "registration_form_url",
+     "type": "text",
+     "valueraw": "https://docs.google.com/forms/d/e/1FAIpQLSdxtkkbz2Oe8zBkUUhkvuTVW1Cvb5Nogc8urGSuAIB32mtxRA/viewform",
+     "value": "https://docs.google.com/forms/d/e/1FAIpQLSdxtkkbz2Oe8zBkUUhkvuTVW1Cvb5Nogc8urGSuAIB32mtxRA/viewform"
+    },
+    {
+     "name": "Ảnh cover (landing)",
+     "shortname": "cover_image",
+     "type": "textarea",
+     "valueraw": "<p><img class=\"img-fluid\" src=\"@@PLUGINFILE@@/ChatGPT%20Image%20Dec%201%2C%202026%2C%2011_28_38%20AM%20%281%29.png\" alt=\"marketing\" width=\"1200\" height=\"1200\"></p>",
+     "value": "<p><img class=\"img-fluid\" src=\"https://courses.ptitai.org/pluginfile.php/46/customfield_textarea/value/28/ChatGPT%20Image%20Dec%201%2C%202026%2C%2011_28_38%20AM%20%281%29.png\" alt=\"marketing\" width=\"1200\" height=\"1200\" /></p>"
+    },
+    {
+     "name": "Thẻ nổi ở ảnh (landing)",
+     "shortname": "hero_tags",
+     "type": "textarea",
+     "valueraw": "<p>Sinh ảnh &amp; video AI</p>\r\n<p>AI Agent &amp; n8n</p>\r\n<p>Ứng dụng AI trong Marketing</p>",
+     "value": "<p>Sinh ảnh &amp; video AI</p>\r\n<p>AI Agent &amp; n8n</p>\r\n<p>Ứng dụng AI trong Marketing</p>"
+    }
+   ],
+   "format": "topics",
+   "showgrades": 1,
+   "newsitems": 5,
+   "startdate": 1802624400,
+   "enddate": 0,
+   "maxbytes": 0,
+   "showreports": 0,
+   "visible": 1,
+   "groupmode": 0,
+   "groupmodeforce": 0,
+   "defaultgroupingid": 0,
+   "enablecompletion": 1,
+   "completionnotify": 0,
+   "lang": "vi",
+   "theme": "",
+   "marker": 0,
+   "filters": [
+    {
+     "filter": "displayh5p",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "activitynames",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "mathjaxloader",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "emoticon",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "urltolink",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "mediaplugin",
+     "localstate": 0,
+     "inheritedstate": 1
+    }
+   ],
+   "courseformatoptions": [
+    {
+     "name": "hiddensections",
+     "value": 1
+    },
+    {
+     "name": "coursedisplay",
+     "value": 0
+    },
+    {
+     "name": "indentation",
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "fullname": "AI1308_CT01",
+   "displayname": "AI1308_CT01",
+   "shortname": "AI1308_CT01",
+   "courseimage": "https://courses.ptitai.org/pluginfile.php/236/course/generated/course.svg",
+   "categoryid": 1,
+   "categoryname": "AI",
+   "sortorder": 10004,
+   "summary": "<p>Khóa kỹ thuật 12 buổi của Trung tâm CAAITE. Mỗi buổi có một bài tập chấm tự động theo đúng phần thực hành của buổi đó.</p>",
+   "summaryformat": 1,
+   "summaryfiles": [],
+   "overviewfiles": [],
+   "showactivitydates": true,
+   "showcompletionconditions": true,
+   "enrollmentmethods": [
+    "manual",
+    "wallet"
+   ],
+   "customfields": [
+    {
+     "name": "Hiện trên landing",
+     "shortname": "show_on_landing",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Đường dẫn trên landing",
+     "shortname": "landing_slug",
+     "type": "text",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Mô tả ngắn (landing)",
+     "shortname": "short_description",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Kỹ năng đạt được (landing)",
+     "shortname": "skills",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Đối tượng học (landing)",
+     "shortname": "audience",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Form đăng ký: hỏi mã sinh viên",
+     "shortname": "form_student_code",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Form đăng ký: hỏi lời nhắn",
+     "shortname": "form_message",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Link form đăng ký",
+     "shortname": "registration_form_url",
+     "type": "text",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Ảnh cover (landing)",
+     "shortname": "cover_image",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Thẻ nổi ở ảnh (landing)",
+     "shortname": "hero_tags",
+     "type": "textarea",
+     "valueraw": "<p>Thực hành với dự án thật</p>\r\n<p>Chứng chỉ PTIT</p>",
+     "value": "<p>Thực hành với dự án thật</p>\r\n<p>Chứng chỉ PTIT</p>"
+    }
+   ],
+   "format": "topics",
+   "showgrades": 1,
+   "newsitems": 5,
+   "startdate": 1790874000,
+   "enddate": 0,
+   "maxbytes": 0,
+   "showreports": 0,
+   "visible": 1,
+   "groupmode": 0,
+   "groupmodeforce": 0,
+   "defaultgroupingid": 0,
+   "enablecompletion": 1,
+   "completionnotify": 0,
+   "lang": "",
+   "theme": "",
+   "marker": 0,
+   "filters": [
+    {
+     "filter": "displayh5p",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "activitynames",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "mathjaxloader",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "emoticon",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "urltolink",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "mediaplugin",
+     "localstate": 0,
+     "inheritedstate": 1
+    }
+   ],
+   "courseformatoptions": [
+    {
+     "name": "hiddensections",
+     "value": 1
+    },
+    {
+     "name": "coursedisplay",
+     "value": 0
+    },
+    {
+     "name": "indentation",
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "fullname": "Tập huấn AI cho giáo viên P-AI - 112026",
+   "displayname": "Tập huấn AI cho giáo viên P-AI - 112026",
+   "shortname": "PAI-GV-AI-112026",
+   "courseimage": "https://courses.ptitai.org/pluginfile.php/391/course/generated/course.svg",
+   "categoryid": 1,
+   "categoryname": "AI",
+   "sortorder": 10002,
+   "summary": "",
+   "summaryformat": 1,
+   "summaryfiles": [],
+   "overviewfiles": [],
+   "showactivitydates": true,
+   "showcompletionconditions": true,
+   "enrollmentmethods": [
+    "manual",
+    "wallet"
+   ],
+   "customfields": [
+    {
+     "name": "Hiện trên landing",
+     "shortname": "show_on_landing",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Đường dẫn trên landing",
+     "shortname": "landing_slug",
+     "type": "text",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Mô tả ngắn (landing)",
+     "shortname": "short_description",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Kỹ năng đạt được (landing)",
+     "shortname": "skills",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Đối tượng học (landing)",
+     "shortname": "audience",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Form đăng ký: hỏi mã sinh viên",
+     "shortname": "form_student_code",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Form đăng ký: hỏi lời nhắn",
+     "shortname": "form_message",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Link form đăng ký",
+     "shortname": "registration_form_url",
+     "type": "text",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Ảnh cover (landing)",
+     "shortname": "cover_image",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Thẻ nổi ở ảnh (landing)",
+     "shortname": "hero_tags",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    }
+   ],
+   "format": "topics",
+   "showgrades": 1,
+   "newsitems": 5,
+   "startdate": 1793984400,
+   "enddate": 1794675600,
+   "maxbytes": 0,
+   "showreports": 0,
+   "visible": 1,
+   "groupmode": 0,
+   "groupmodeforce": 0,
+   "defaultgroupingid": 0,
+   "enablecompletion": 1,
+   "completionnotify": 0,
+   "lang": "",
+   "theme": "",
+   "marker": 0,
+   "filters": [
+    {
+     "filter": "displayh5p",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "activitynames",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "mathjaxloader",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "emoticon",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "urltolink",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "mediaplugin",
+     "localstate": 0,
+     "inheritedstate": 1
+    }
+   ],
+   "courseformatoptions": [
+    {
+     "name": "hiddensections",
+     "value": 1
+    },
+    {
+     "name": "coursedisplay",
+     "value": 0
+    },
+    {
+     "name": "indentation",
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "fullname": "Khóa học ôn tập Olympic AI",
+   "displayname": "Khóa học ôn tập Olympic AI",
+   "shortname": "Khóa học Olympic AI",
+   "courseimage": "https://courses.ptitai.org/pluginfile.php/455/course/overviewfiles/Screenshot%202026-11-25%20135850.png",
+   "categoryid": 1,
+   "categoryname": "AI",
+   "sortorder": 10001,
+   "summary": "<p>Khóa học Olympic AI do Meta Ecom Uni phối hợp cùng đội ngũ giảng viên Học viện Bưu chính Viễn thông xây dựng, cung cấp một lộ trình học AI bài bản từ kiến thức nền tảng đến thực hành và ứng dụng trong các bài toán thực tế. Chương trình không chỉ giúp học viên hiểu AI hoạt động như thế nào mà còn từng bước hình thành tư duy giải quyết vấn đề, kỹ năng lập trình và năng lực xây dựng sản phẩm AI hoàn chỉnh.<br /><br />Thông qua chương trình, học viên sẽ được:<br /><br />- Xây dựng nền tảng lập trình vững chắc: Làm quen với Python, tư duy thuật toán, cách tổ chức code và sử dụng các môi trường thực hành như Google Colab hoặc Kaggle.<br /><br />- Nắm vững quy trình xử lý dữ liệu: Biết cách thu thập, làm sạch, phân tích và trực quan hóa dữ liệu; sử dụng các thư viện phổ biến như NumPy, Pandas và Matplotlib.<br /><br />- Hiểu bản chất của Machine Learning và Deep Learning: Phân biệt các phương pháp học có giám sát và không giám sát; hiểu cách mô hình học từ dữ liệu, đưa ra dự đoán và được đánh giá bằng những chỉ số phù hợp.<br /><br />- Biết cách xây dựng và đánh giá mô hình AI: Thực hành lựa chọn dữ liệu, xây dựng baseline, huấn luyện mô hình, kiểm tra kết quả, phát hiện overfitting và cải thiện hiệu suất mô hình.<br /><br />- Tiếp cận các lĩnh vực AI quan trọng: Làm quen với Computer Vision, Natural Language Processing, mạng nơ-ron, PyTorch và các mô hình ngôn ngữ lớn đang được ứng dụng rộng rãi.<br /><br />- Rèn luyện kỹ năng giải bài thi AI: Học cách đọc và phân tích đề, xác định mục tiêu, lựa chọn hướng tiếp cận, xây dựng pipeline, cải thiện điểm số và chuẩn hóa định dạng bài nộp.<br /><br />- Làm quen với môi trường thi đấu thực tế: Tham gia các bài tập, thử thách và bài thi thử mô phỏng; rèn luyện khả năng xử lý bài toán dưới áp lực thời gian và hạn chế tài nguyên.<br /><br />- Sử dụng AI như một trợ lý học tập và lập trình: Biết cách dùng AI để tìm kiếm tài liệu, giải thích kiến thức, hỗ trợ viết và kiểm tra code, phát hiện lỗi, đề xuất hướng cải tiến mà không phụ thuộc hoàn toàn vào công cụ.<br /><br />- Phát triển tư duy thực hành và giải quyết vấn đề: Không chỉ học lý thuyết hoặc chạy lại code mẫu, học viên được hướng dẫn cách phân tích nguyên nhân, thử nghiệm nhiều phương án và đánh giá hiệu quả của từng giải pháp.<br /><br />- Hoàn thiện một dự án AI thực tế: Cuối khóa, học viên hoặc nhóm học viên sẽ xây dựng một dự án AI hoàn chỉnh, bao gồm sản phẩm demo, mã nguồn, báo cáo kết quả và phần thuyết trình.<br /><br />Sau khi hoàn thành chương trình, học viên có thể tự tin tiếp tục luyện thi OLP AI, VOAI và các cuộc thi AI liên quan; đồng thời sở hữu một dự án thực tế để bổ sung vào portfolio cá nhân. Đây là nền tảng quan trọng giúp học viên chứng minh năng lực, tạo lợi thế trong quá trình tuyển sinh, xin học bổng, lựa chọn ngành học và định hướng nghề nghiệp trong lĩnh vực trí tuệ nhân tạo.</p>",
+   "summaryformat": 1,
+   "summaryfiles": [],
+   "overviewfiles": [
+    {
+     "filename": "Screenshot 2026-11-25 135850.png",
+     "filepath": "/",
+     "filesize": 1022052,
+     "fileurl": "https://courses.ptitai.org/webservice/pluginfile.php/455/course/overviewfiles/Screenshot%202026-11-25%20135850.png",
+     "timemodified": 1795590055,
+     "mimetype": "image/png"
+    }
+   ],
+   "showactivitydates": true,
+   "showcompletionconditions": true,
+   "enrollmentmethods": [
+    "manual",
+    "wallet"
+   ],
+   "customfields": [
+    {
+     "name": "Hiện trên landing",
+     "shortname": "show_on_landing",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Đường dẫn trên landing",
+     "shortname": "landing_slug",
+     "type": "text",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Mô tả ngắn (landing)",
+     "shortname": "short_description",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Kỹ năng đạt được (landing)",
+     "shortname": "skills",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Đối tượng học (landing)",
+     "shortname": "audience",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Form đăng ký: hỏi mã sinh viên",
+     "shortname": "form_student_code",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Form đăng ký: hỏi lời nhắn",
+     "shortname": "form_message",
+     "type": "checkbox",
+     "valueraw": 0,
+     "value": "Không"
+    },
+    {
+     "name": "Link form đăng ký",
+     "shortname": "registration_form_url",
+     "type": "text",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Ảnh cover (landing)",
+     "shortname": "cover_image",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    },
+    {
+     "name": "Thẻ nổi ở ảnh (landing)",
+     "shortname": "hero_tags",
+     "type": "textarea",
+     "valueraw": "",
+     "value": null
+    }
+   ],
+   "format": "topics",
+   "showgrades": 1,
+   "newsitems": 5,
+   "startdate": 1798736400,
+   "enddate": 1827162000,
+   "maxbytes": 0,
+   "showreports": 0,
+   "visible": 1,
+   "groupmode": 0,
+   "groupmodeforce": 0,
+   "defaultgroupingid": 0,
+   "enablecompletion": 1,
+   "completionnotify": 0,
+   "lang": "",
+   "theme": "",
+   "marker": 0,
+   "filters": [
+    {
+     "filter": "displayh5p",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "activitynames",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "mathjaxloader",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "emoticon",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "urltolink",
+     "localstate": 0,
+     "inheritedstate": 1
+    },
+    {
+     "filter": "mediaplugin",
+     "localstate": 0,
+     "inheritedstate": 1
+    }
+   ],
+   "courseformatoptions": [
+    {
+     "name": "hiddensections",
+     "value": 1
+    },
+    {
+     "name": "coursedisplay",
+     "value": 0
+    },
+    {
+     "name": "indentation",
+     "value": "1"
+    }
+   ]
+  }
+ ],
+ "warnings": [],
+ "_note": "Response THẬT từ courses.ptitai.org (2026-12-10), đã bỏ 'contacts'."
+}

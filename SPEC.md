@@ -29,7 +29,7 @@ Giúp nhân viên Trung tâm gửi mail giới thiệu khoá học tới ~2000 n
 
 - **Backend/UI**: FastAPI + Jinja2 (render cả trang quản trị và mail). Trang quản trị là HTML render phía server, thêm JS tối thiểu cho preview/editor (ví dụ CodeMirror qua CDN).
 - **DB**: PostgreSQL, truy cập bằng SQLAlchemy 2 Core (không dùng ORM), migration bằng Alembic.
-- **Test**: pytest, chạy trên Postgres trong Docker. Test Moodle dùng fixture JSON lưu từ response thật, không gọi Moodle (hiện là fixture tạm dựng theo cấu trúc Moodle 4.x; thay khi có `MOODLE_TOKEN`).
+- **Test**: pytest, chạy trên Postgres trong Docker. Test Moodle dùng fixture JSON lưu từ response thật, không gọi Moodle (`moodle_real_*.json` lưu từ courses.ptitai.org, đã bỏ `contacts`; `moodle_courses.json` là các trường hợp biên dựng tay).
 - **Gửi mail**: SMTP của Amazon SES (thư viện `smtplib`/`aiosmtplib`).
 - **Worker gửi**: background task chạy trong cùng process FastAPI (khởi động ở `lifespan`), hàng đợi lưu ngay trong DB. Không dùng Redis/Celery. Chạy **1 process uvicorn** để chỉ có một worker.
 - **Thư viện phụ**: `openpyxl` (Excel), `httpx` (Moodle, tải ảnh), `authlib` + `itsdangerous` (Google OAuth, session cookie), `python-multipart` (form, upload file), `nh3` (làm sạch HTML), `email-validator`.
@@ -175,7 +175,7 @@ Dùng **REST web service có sẵn trong Moodle core**, không cần viết plug
 3. Tạo **external service** tên `mailtools`, chỉ thêm 2 hàm:
    - `core_course_get_courses_by_field`
    - `core_course_get_categories`
-4. Tạo user riêng `mailtools-bot`, gán role chỉ có các quyền tối thiểu (`webservice/rest:use`, `moodle/course:view`, `moodle/category:viewcourselist`), rồi tạo token cho service `mailtools`.
+4. Tạo user riêng `mailtools-bot` (auth *Web services authentication*), gán ở cấp **System** role `mailtools_reader` chỉ có `webservice/rest:use`, `moodle/course:view`, `moodle/category:viewcourselist`, rồi tạo token cho service `mailtools`. Thiếu `moodle/course:view` thì Moodle chỉ trả dữ liệu công khai (không có `startdate`/`enddate`/`visible`).
 
 ### Gọi API
 

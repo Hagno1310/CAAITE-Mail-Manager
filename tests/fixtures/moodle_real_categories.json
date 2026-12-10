@@ -1,0 +1,68 @@
+[
+ {
+  "id": 1,
+  "name": "AI",
+  "description": "",
+  "descriptionformat": 1,
+  "parent": 0,
+  "sortorder": 10000,
+  "coursecount": 6,
+  "depth": 1,
+  "path": "/1"
+ },
+ {
+  "id": 2,
+  "name": "Marketing &amp; AI · Thiết kế AI",
+  "description": "",
+  "descriptionformat": 1,
+  "parent": 0,
+  "sortorder": 20000,
+  "coursecount": 1,
+  "depth": 1,
+  "path": "/2"
+ },
+ {
+  "id": 5,
+  "name": "AI tạo sinh ",
+  "description": "",
+  "descriptionformat": 1,
+  "parent": 0,
+  "sortorder": 40000,
+  "coursecount": 0,
+  "depth": 1,
+  "path": "/5"
+ },
+ {
+  "id": 6,
+  "name": "AI trong giáo dục",
+  "description": "",
+  "descriptionformat": 1,
+  "parent": 0,
+  "sortorder": 50000,
+  "coursecount": 0,
+  "depth": 1,
+  "path": "/6"
+ },
+ {
+  "id": 7,
+  "name": "Lập trình và dữ liệu",
+  "description": "",
+  "descriptionformat": 1,
+  "parent": 0,
+  "sortorder": 60000,
+  "coursecount": 0,
+  "depth": 1,
+  "path": "/7"
+ },
+ {
+  "id": 8,
+  "name": "AI và Bảo mật",
+  "description": "",
+  "descriptionformat": 1,
+  "parent": 0,
+  "sortorder": 70000,
+  "coursecount": 0,
+  "depth": 1,
+  "path": "/8"
+ }
+]

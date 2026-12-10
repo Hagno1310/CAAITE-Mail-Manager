@@ -10,6 +10,9 @@ from app import moodle
 FIXTURES = Path(__file__).parent / "fixtures"
 COURSES = json.loads((FIXTURES / "moodle_courses.json").read_text(encoding="utf-8"))
 CATEGORIES = json.loads((FIXTURES / "moodle_categories.json").read_text(encoding="utf-8"))
+# Response thật từ courses.ptitai.org (đã bỏ "contacts")
+REAL_COURSES = json.loads((FIXTURES / "moodle_real_courses.json").read_text(encoding="utf-8"))
+REAL_CATEGORIES = json.loads((FIXTURES / "moodle_real_categories.json").read_text(encoding="utf-8"))
 MOODLE_URL = "https://lms.ptitai.org"
 
 NOW = 1767225600  # 01/01/2026
@@ -18,13 +21,14 @@ NOW = 1767225600  # 01/01/2026
 class FakeMoodle:
     """Moodle giả qua httpx.MockTransport: trả fixture, đếm số lần gọi."""
 
-    def __init__(self, handler=None):
+    def __init__(self, handler=None, courses=COURSES, categories=CATEGORIES):
         self.calls = []
         self.handler = handler or self.serve_fixtures
+        self.courses, self.categories = courses, categories
 
     def serve_fixtures(self, request):
         fn = request.url.params["wsfunction"]
-        body = COURSES if fn == "core_course_get_courses_by_field" else CATEGORIES
+        body = self.courses if fn == "core_course_get_courses_by_field" else self.categories
         return httpx.Response(200, json=body)
 
     def __call__(self, request):
