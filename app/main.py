@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import create_engine, text
 
+from app import auth
 from app.config import Settings, load_settings
 
 log = logging.getLogger("mailtools")
@@ -30,6 +31,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
     templates.env.globals["settings"] = settings
 
+    auth.install(app, settings, templates)
+
     @app.get("/healthz")
     def healthz():
         try:
@@ -41,7 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "db": "ok"}
 
     @app.get("/")
-    def index(request: Request):
-        return templates.TemplateResponse(request, "index.html")
+    def index(request: Request, user: auth.CurrentUser):
+        return templates.TemplateResponse(request, "index.html", {"user": user})
 
     return app

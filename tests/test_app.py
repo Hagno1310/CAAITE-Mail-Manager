@@ -1,6 +1,5 @@
 import logging
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.config import load_settings
@@ -9,10 +8,6 @@ from tests.support import BASE_ENV as BASE
 
 BANNER = "DEV MODE — mail không tới người nhận thật"
 
-
-@pytest.fixture
-def settings_for(db_url):
-    return lambda env: load_settings({**BASE, "DATABASE_URL": db_url, "APP_ENV": env})
 
 
 def test_healthz_ok_when_db_reachable(settings_for):
@@ -31,12 +26,12 @@ def test_healthz_503_when_db_unreachable():
 
 def test_dev_banner_shown_in_dev(settings_for):
     with TestClient(create_app(settings_for("dev"))) as c:
-        assert BANNER in c.get("/").text
+        assert BANNER in c.get("/login").text
 
 
 def test_no_dev_banner_in_prod(settings_for):
     with TestClient(create_app(settings_for("prod"))) as c:
-        r = c.get("/")
+        r = c.get("/login")
     assert r.status_code == 200
     assert BANNER not in r.text
 

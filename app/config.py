@@ -9,8 +9,11 @@ class ConfigError(Exception):
     pass
 
 
-# Bắt buộc ngay từ #1. Biến Google/SMTP/Moodle chuyển sang bắt buộc ở ticket dùng chúng (#2, #12, #5).
-REQUIRED = ["APP_ENV", "APP_BASE_URL", "SECRET_KEY", "DATABASE_URL"]
+# Biến SMTP/Moodle chuyển sang bắt buộc ở ticket dùng chúng (#12, #5).
+REQUIRED = [
+    "APP_ENV", "APP_BASE_URL", "SECRET_KEY", "DATABASE_URL",
+    "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ALLOWED_EMAILS",
+]
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
 
     required = REQUIRED + (["DEV_MAIL_REDIRECT"] if get_str("APP_ENV") == "dev" else [])
     missing = [k for k in required if not get_str(k)]
+    allowed_emails = frozenset(e.strip().lower() for e in get_str("ALLOWED_EMAILS").split(",") if e.strip())
+    if "ALLOWED_EMAILS" not in missing and not allowed_emails:
+        missing.append("ALLOWED_EMAILS")
     if missing:
         raise ConfigError(f"Thiếu biến môi trường bắt buộc: {', '.join(missing)}. Xem .env.example và docs/SETUP.md")
     if get_str("APP_ENV") not in ("dev", "prod"):
@@ -67,7 +73,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         database_url=get_str("DATABASE_URL"),
         google_client_id=get_str("GOOGLE_CLIENT_ID"),
         google_client_secret=get_str("GOOGLE_CLIENT_SECRET"),
-        allowed_emails=frozenset(e.strip().lower() for e in get_str("ALLOWED_EMAILS").split(",") if e.strip()),
+        allowed_emails=allowed_emails,
         smtp_host=get_str("SMTP_HOST"),
         smtp_port=get_int("SMTP_PORT", 587),
         smtp_user=get_str("SMTP_USER"),

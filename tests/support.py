@@ -6,6 +6,9 @@ BASE_ENV = {
     "SECRET_KEY": "x" * 48,
     "DATABASE_URL": "postgresql+psycopg://u:p@db/mailtools",
     "DEV_MAIL_REDIRECT": "dev@example.com",
+    "GOOGLE_CLIENT_ID": "test-client-id",
+    "GOOGLE_CLIENT_SECRET": "test-client-secret",
+    "ALLOWED_EMAILS": "staff@ptitai.org",
 }
 
 

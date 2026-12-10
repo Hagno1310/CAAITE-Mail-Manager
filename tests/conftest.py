@@ -23,3 +23,11 @@ def db_url() -> str:
     engine.dispose()
     command.upgrade(alembic_config(url), "head")
     return url
+
+
+@pytest.fixture
+def settings_for(db_url):
+    from app.config import load_settings
+    from tests.support import BASE_ENV
+
+    return lambda env="dev": load_settings({**BASE_ENV, "DATABASE_URL": db_url, "APP_ENV": env})

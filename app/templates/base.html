@@ -13,7 +13,10 @@
 </head>
 <body>
   {% if settings.is_dev %}<div class="dev-banner" role="alert">DEV MODE — mail không tới người nhận thật</div>{% endif %}
-  <header><strong>MailTools</strong> · Trung tâm Đào tạo chuyên sâu AI</header>
+  <header>
+    <strong>MailTools</strong> · Trung tâm Đào tạo chuyên sâu AI
+    {% if user %}<form method="post" action="/logout" style="float:right">{{ user }} <button type="submit">Đăng xuất</button></form>{% endif %}
+  </header>
   <main>{% block content %}{% endblock %}</main>
 </body>
 </html>

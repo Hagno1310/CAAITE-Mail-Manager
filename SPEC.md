@@ -32,7 +32,7 @@ Giúp nhân viên Trung tâm gửi mail giới thiệu khoá học tới ~2000 n
 - **Test**: pytest, chạy trên Postgres trong Docker. Test Moodle dùng fixture JSON lưu từ response thật, không gọi Moodle.
 - **Gửi mail**: SMTP của Amazon SES (thư viện `smtplib`/`aiosmtplib`).
 - **Worker gửi**: background task chạy trong cùng process FastAPI (khởi động ở `lifespan`), hàng đợi lưu ngay trong DB. Không dùng Redis/Celery. Chạy **1 process uvicorn** để chỉ có một worker.
-- **Thư viện phụ**: `openpyxl` (Excel), `httpx` (Moodle, tải ảnh), `authlib` (Google OAuth), `nh3` (làm sạch HTML), `email-validator`.
+- **Thư viện phụ**: `openpyxl` (Excel), `httpx` (Moodle, tải ảnh), `authlib` + `itsdangerous` (Google OAuth, session cookie), `nh3` (làm sạch HTML), `email-validator`.
 - **Triển khai**: Docker Compose (`app` + `postgres` + `caddy`), chạy trên server của Trung tâm, subdomain có HTTPS (ví dụ `mail.<domain-trung-tâm>`), Caddy tự lấy chứng chỉ Let's Encrypt.
 
 ### Truy cập
@@ -42,9 +42,10 @@ Giúp nhân viên Trung tâm gửi mail giới thiệu khoá học tới ~2000 n
 | `/unsubscribe/*` | Public (người nhận mail) |
 | `/webhooks/ses` | Public (AWS SNS), có xác thực chữ ký SNS |
 | `/public/course-images/*` | Public (ảnh khoá học hiển thị trong mail) |
+| `/healthz`, `/login`, `/login/google`, `/auth/callback` | Public (healthcheck Docker, luồng đăng nhập) |
 | Mọi đường dẫn khác | Phải đăng nhập Google bằng email có trong `ALLOWED_EMAILS` |
 
-Chỉ có một vai trò người dùng. Mọi hành động ghi lại `created_by`/`sent_by` (email người đăng nhập).
+Phiên đăng nhập hết hạn cứng sau 12 giờ kể từ lúc đăng nhập (không gia hạn khi dùng), và mất hiệu lực ngay khi email bị bỏ khỏi `ALLOWED_EMAILS` (sau khi khởi động lại app). Chỉ có một vai trò người dùng. Mọi hành động ghi lại `created_by`/`sent_by` (email người đăng nhập).
 
 ## 3. Cấu hình (biến môi trường)
 
@@ -341,7 +342,7 @@ Job hằng ngày (chạy trong worker): xoá `campaign_recipients` của các ca
 
 | Method & path | Mô tả |
 |---|---|
-| `GET /login`, `/auth/callback`, `POST /logout` | Google OAuth |
+| `GET /login`, `GET /login/google`, `/auth/callback`, `POST /logout` | Google OAuth |
 | `GET/POST /templates`, `/templates/{id}` | CRUD template |
 | `POST /templates/{id}/preview` | Render với dữ liệu mẫu |
 | `GET /moodle/courses?q=&category=` | Danh sách khoá học (JSON) |

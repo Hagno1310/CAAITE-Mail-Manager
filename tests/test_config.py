@@ -9,7 +9,8 @@ def test_missing_required_vars_are_all_named():
     with pytest.raises(ConfigError) as e:
         load_settings({"APP_ENV": "dev"})
     msg = str(e.value)
-    for name in ["APP_BASE_URL", "SECRET_KEY", "DATABASE_URL", "DEV_MAIL_REDIRECT"]:
+    for name in ["APP_BASE_URL", "SECRET_KEY", "DATABASE_URL", "DEV_MAIL_REDIRECT",
+                 "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ALLOWED_EMAILS"]:
         assert name in msg
 
 
@@ -48,5 +49,6 @@ def test_allowed_emails_parsed_lowercase_and_trimmed():
     assert s.allowed_emails == frozenset({"a@gmail.com", "b@ptitai.org"})
 
 
-def test_allowed_emails_empty_by_default():
-    assert load_settings(BASE).allowed_emails == frozenset()
+def test_allowed_emails_of_only_commas_counts_as_missing():
+    with pytest.raises(ConfigError, match="ALLOWED_EMAILS"):
+        load_settings({**BASE, "ALLOWED_EMAILS": " , ,"})
