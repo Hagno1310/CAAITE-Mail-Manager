@@ -36,7 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     auth.install(app, settings, templates)
     app.include_router(mail_templates.build_router(templates))
     moodle.install(app, settings)
-    app.include_router(campaigns.build_router(templates))
+    campaigns.install(app, templates)
     course_images.install(app, settings)
 
     @app.get("/healthz")

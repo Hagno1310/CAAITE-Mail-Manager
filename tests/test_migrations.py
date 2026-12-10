@@ -3,7 +3,7 @@ from sqlalchemy import create_engine, inspect
 
 from tests.support import alembic_config
 
-TABLES = {"templates", "campaigns", "campaign_recipients", "suppressions"}
+TABLES = {"templates", "campaigns", "campaign_recipients", "suppressions", "campaign_rows"}
 
 
 def tables(url):

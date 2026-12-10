@@ -38,7 +38,7 @@ def clean_db(db_url):
     """Xoá sạch dữ liệu trước mỗi test dùng DB."""
     engine = create_engine(db_url)
     with engine.begin() as c:
-        c.execute(text("TRUNCATE campaign_recipients, campaigns, templates, suppressions RESTART IDENTITY CASCADE"))
+        c.execute(text("TRUNCATE campaign_rows, campaign_recipients, campaigns, templates, suppressions RESTART IDENTITY CASCADE"))
     engine.dispose()
 
 

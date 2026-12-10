@@ -44,4 +44,14 @@ campaigns = Table(
     Column("env", Text, nullable=False),
     Column("created_by", Text),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
+    Column("upload_name", Text),
+    Column("upload_sheet", Text),
+    Column("upload_columns", JSON),
+)
+
+campaign_rows = Table(
+    "campaign_rows", metadata,
+    Column("campaign_id", Integer, primary_key=True),
+    Column("row_number", Integer, primary_key=True),
+    Column("data", JSON, nullable=False),
 )

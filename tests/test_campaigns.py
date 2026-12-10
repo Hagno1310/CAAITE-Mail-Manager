@@ -54,7 +54,7 @@ def test_choosing_course_snapshots_it_and_draft_resumes_there(client):
     r = client.post(f"/campaigns/{cid}/course", data={"course_id": 7})
     assert r.status_code == 303
     page = client.get(f"/campaigns/{cid}").text  # như đóng tab rồi mở lại
-    assert "Bước 2" in page
+    assert "Bước 3" in page  # chọn khoá xong → sang bước upload người nhận
     assert "Khoá học máy cơ bản" in page and "02/03/2026" in page
 
 

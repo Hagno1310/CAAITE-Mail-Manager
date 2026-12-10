@@ -1,15 +1,17 @@
-"""Đợt gửi — wizard tạo đợt gửi nháp (SPEC mục 4.2). Ticket #6: bước 1 (mẫu mail), bước 2 (khoá học)."""
+"""Đợt gửi — wizard tạo đợt gửi nháp (SPEC mục 4.2): bước 1 mẫu mail, bước 2 khoá học, bước 3 người nhận."""
 
 from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
+from starlette.datastructures import UploadFile
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, func, select
 
-from app import course_images, moodle, render
+from app import course_images, moodle, recipients, render
 from app.auth import CurrentUser
+from app.db import campaign_rows as campaign_rows_table
 from app.db import campaigns as campaigns_table
 from app.db import templates as mail_templates_table
 from app.mail_templates import get_template, list_templates
@@ -37,6 +39,23 @@ def list_drafts(engine: Engine) -> list[dict]:
         return [dict(r._mapping) for r in c.execute(query)]
 
 
+def install(app, templates: Jinja2Templates) -> None:
+    app.state.pending_uploads = recipients.PendingUploads()
+    app.include_router(build_router(templates))
+
+
+def rows_summary(engine: Engine, campaign_id: int, preview_size: int = 5) -> tuple[int, list]:
+    """(số dòng người nhận đã upload, vài dòng đầu để xem trước)."""
+    rows = campaign_rows_table
+    with engine.connect() as c:
+        count = c.execute(select(func.count()).where(rows.c.campaign_id == campaign_id)).scalar_one()
+        preview = c.execute(
+            select(rows.c.row_number, rows.c.data).where(rows.c.campaign_id == campaign_id)
+            .order_by(rows.c.row_number).limit(preview_size)
+        ).all()
+    return count, preview
+
+
 def build_router(templates: Jinja2Templates) -> APIRouter:
     router = APIRouter(prefix="/campaigns")
     table = campaigns_table
@@ -47,18 +66,29 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             raise HTTPException(409, "Đợt gửi không còn là nháp")
         return campaign
 
-    def step2_page(request: Request, campaign: dict, error: str | None = None, status: int = 200):
-        template = get_template(request.app.state.engine, campaign["template_id"])
+    def draft_page(request: Request, campaign: dict, step: int | None = None, *, error: str | None = None,
+                   status: int = 200, sheet_choice: dict | None = None):
+        """Trang nháp: các bước đã làm + bước đang làm (mặc định là wizard_step)."""
+        engine = request.app.state.engine
+        template = get_template(engine, campaign["template_id"])
         snapshot = campaign["course_snapshot"]
+        step = min(step or campaign["wizard_step"], campaign["wizard_step"])
+        row_count, preview = rows_summary(engine, campaign["id"])
         context = {
             "campaign": campaign,
             "template": template,
+            "step": step,
             "course": moodle.snapshot_values(snapshot) if snapshot else None,
             "moodle_ready": request.app.state.moodle is not None,
             "not_configured": moodle.NOT_CONFIGURED,
             "error": error or request.session.pop("flash_error", None),
+            "row_count": row_count,
+            "preview": preview,
+            "sheet_choice": sheet_choice,
+            "limits": {"rows": recipients.MAX_ROWS_TEXT, "size": recipients.MAX_BYTES_TEXT,
+                       "pending": recipients.PENDING_MINUTES_TEXT},
         }
-        return templates.TemplateResponse(request, "campaign_step2.html", context, status_code=status)
+        return templates.TemplateResponse(request, "campaign_draft.html", context, status_code=status)
 
     @router.get("")
     def index(request: Request):
@@ -68,12 +98,17 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         context = {"mail_templates": list_templates(request.app.state.engine), "error": error}
         return templates.TemplateResponse(request, "campaign_new.html", context, status_code=status)
 
-    def update_draft(request: Request, campaign_id: int, *conditions, **values) -> None:
-        """Chỉ sửa khi vẫn là nháp — kiểm tra và ghi trong cùng một câu lệnh, tránh ghi đè đợt gửi vừa được bấm gửi."""
-        with request.app.state.engine.begin() as c:
-            result = c.execute(
-                table.update().where(table.c.id == campaign_id, table.c.status == DRAFT, *conditions).values(**values)
-            )
+    def update_draft(request: Request, campaign_id: int, *conditions, conn=None, **values) -> None:
+        """Chỉ sửa khi vẫn là nháp — kiểm tra và ghi trong cùng một câu lệnh, tránh ghi đè đợt gửi vừa được bấm gửi.
+
+        Truyền `conn` để chạy trong transaction có sẵn.
+        """
+        statement = table.update().where(table.c.id == campaign_id, table.c.status == DRAFT, *conditions).values(**values)
+        if conn is None:
+            with request.app.state.engine.begin() as c:
+                result = c.execute(statement)
+        else:
+            result = conn.execute(statement)
         if result.rowcount == 0:
             raise HTTPException(409, "Đợt gửi không còn là nháp hoặc vừa được thay đổi — tải lại trang")
 
@@ -107,21 +142,20 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         return RedirectResponse(f"/campaigns/{new_id}", status_code=303)
 
     @router.get("/{campaign_id:int}")
-    def show(request: Request, campaign_id: int):
-        campaign = get_campaign(request.app.state.engine, campaign_id)
-        # Mở lại nháp → đúng bước đang làm. Các bước sau bước 2 thêm ở #8–#11.
-        return step2_page(request, campaign)
+    def show(request: Request, campaign_id: int, step: int | None = None):
+        """Mở lại nháp → đúng bước đang làm; `?step=` để quay lại bước trước."""
+        return draft_page(request, get_campaign(request.app.state.engine, campaign_id), step)
 
     def save_course(request: Request, campaign: dict, course_id: int, *conditions):
         client = request.app.state.moodle
         if client is None:
-            return step2_page(request, campaign, moodle.NOT_CONFIGURED, 503)
+            return draft_page(request, campaign, 2, error=moodle.NOT_CONFIGURED, status=503)
         try:
             course = client.course(course_id)
         except moodle.MoodleError as e:
-            return step2_page(request, campaign, str(e), 502)
+            return draft_page(request, campaign, 2, error=str(e), status=502)
         if course is None:
-            return step2_page(request, campaign, "Không tìm thấy khoá học (đã xoá hoặc đang ẩn trên Moodle)", 400)
+            return draft_page(request, campaign, 2, error="Không tìm thấy khoá học (đã xoá hoặc đang ẩn trên Moodle)", status=400)
         # Lỗi tải ảnh không chặn việc chọn khoá: course_image_url rỗng, trang ghi chú lỗi.
         image_url, image_error = course_images.store_course_image(
             client, course, request.app.state.images_dir, request.app.state.settings.app_base_url
@@ -129,7 +163,8 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         snapshot = moodle.course_snapshot(course, image_url)
         if image_error:  # thông báo một lần, không lưu vào dữ liệu khoá học đã chốt
             request.session["flash_error"] = f"Không tải được ảnh khoá học: {image_error} — biến course_image_url sẽ rỗng."
-        update_draft(request, campaign["id"], *conditions, course_id=course.id, course_snapshot=snapshot)
+        update_draft(request, campaign["id"], *conditions, course_id=course.id, course_snapshot=snapshot,
+                     wizard_step=func.greatest(table.c.wizard_step, 3))
         return RedirectResponse(f"/campaigns/{campaign['id']}", status_code=303)
 
     @router.post("/{campaign_id:int}/course")
@@ -146,6 +181,57 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             request.app.state.moodle.refresh()
         # Chỉ ghi nếu người dùng chưa chọn khoá khác trong lúc chờ Moodle.
         return save_course(request, campaign, campaign["course_id"], table.c.course_id == campaign["course_id"])
+
+    def save_upload(request: Request, campaign: dict, upload: recipients.Upload, filename: str):
+        """Upload lại thì thay toàn bộ dòng cũ (SPEC 4.2 bước 3)."""
+        rows = campaign_rows_table
+        with request.app.state.engine.begin() as c:  # một transaction: thay dữ liệu cũ hoặc không đổi gì
+            update_draft(request, campaign["id"], conn=c,
+                         upload_name=filename, upload_sheet=upload.sheet, upload_columns=upload.columns)
+            c.execute(rows.delete().where(rows.c.campaign_id == campaign["id"]))
+            if upload.rows:
+                c.execute(rows.insert(), [
+                    {"campaign_id": campaign["id"], "row_number": n, "data": data} for n, data in upload.rows
+                ])
+        return RedirectResponse(f"/campaigns/{campaign['id']}", status_code=303)
+
+    def read_and_save(request: Request, campaign: dict, filename: str, content: bytes, sheet: str | None = None):
+        try:
+            upload = recipients.read_recipient_file(filename, content, sheet)
+        except recipients.SheetChoiceNeeded as e:
+            token = request.app.state.pending_uploads.put(campaign["id"], filename, content)
+            choice = {"token": token, "filename": filename, "sheets": e.sheets}
+            return draft_page(request, campaign, 3, sheet_choice=choice)
+        except recipients.UploadError as e:
+            return draft_page(request, campaign, 3, error=str(e), status=400)
+        return save_upload(request, campaign, upload, filename)
+
+    @router.post("/{campaign_id:int}/upload")
+    async def upload_file(request: Request, campaign_id: int):
+        campaign = draft_or_409(request, campaign_id)
+        # Chặn trước khi đọc form: file chỉ nằm trong RAM (recipients.py nâng ngưỡng spool), không ghi đĩa.
+        size = int(request.headers.get("content-length") or 0)
+        if not size or size > recipients.MAX_BYTES + 64 * 1024:
+            return draft_page(request, campaign, 3, error=f"File lớn hơn {recipients.MAX_BYTES_TEXT}", status=413)
+        form = await request.form(max_files=1, max_fields=5)
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            return draft_page(request, campaign, 3, error="Chưa chọn file", status=400)
+        content = await file.read(recipients.MAX_BYTES + 1)
+        return read_and_save(request, campaign, file.filename or "", content)
+
+    @router.post("/{campaign_id:int}/upload/sheet")
+    def choose_sheet(request: Request, campaign_id: int, token: Annotated[str, Form()], sheet: Annotated[str, Form()]):
+        campaign = draft_or_409(request, campaign_id)
+        pending = request.app.state.pending_uploads.get(token, campaign_id)
+        if pending is None:
+            return draft_page(request, campaign, 3, status=400,
+                              error=f"File đã hết hạn chọn sheet ({recipients.PENDING_MINUTES_TEXT}) — upload lại")
+        filename, content = pending
+        response = read_and_save(request, campaign, filename, content, sheet)
+        if response.status_code == 303:  # đọc và lưu xong mới bỏ file khỏi RAM
+            request.app.state.pending_uploads.discard(token)
+        return response
 
     @router.post("/{campaign_id:int}/delete")
     def delete(request: Request, campaign_id: int):

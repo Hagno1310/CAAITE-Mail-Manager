@@ -326,6 +326,16 @@ campaign_recipients (
   unique (campaign_id, email)
 )
 
+-- Bước 3: dòng đọc từ file (đã bỏ dòng trống), trước khi biết cột email (bước 4).
+-- campaign_recipients chỉ được tạo ở bước 5 sau khi kiểm tra.
+-- campaigns thêm: upload_name text, upload_sheet text, upload_columns jsonb
+campaign_rows (
+  campaign_id int references campaigns on delete cascade,
+  row_number  int,                      -- dòng trong file gốc
+  data        jsonb not null,           -- {cột: giá trị dạng chữ}
+  primary key (campaign_id, row_number)
+)
+
 suppressions (
   email      text pk,                   -- lowercase
   reason     text not null,             -- unsubscribe|bounce|complaint|manual
@@ -338,7 +348,7 @@ Không cần bảng `users`: thông tin đăng nhập nằm trong session cookie
 
 ### Lưu trữ
 
-Job hằng ngày (chạy trong worker): xoá `campaign_recipients` của các campaign có `finished_at` cũ hơn `RECIPIENT_RETENTION_DAYS` (mặc định 180 ngày). Campaign và số liệu tổng giữ lại. `suppressions` giữ vĩnh viễn. File Excel gốc không bao giờ được lưu (tuân thủ Nghị định 13/2023/NĐ-CP).
+Job hằng ngày (chạy trong worker): xoá `campaign_recipients` **và `campaign_rows`** của các campaign có `finished_at` cũ hơn `RECIPIENT_RETENTION_DAYS`; nháp bỏ dở quá hạn cũng xoá `campaign_rows` (mặc định 180 ngày). Campaign và số liệu tổng giữ lại. `suppressions` giữ vĩnh viễn. File Excel gốc không bao giờ được lưu (tuân thủ Nghị định 13/2023/NĐ-CP).
 
 ## 9. Routes chính
 
@@ -353,7 +363,8 @@ Job hằng ngày (chạy trong worker): xoá `campaign_recipients` của các ca
 | `GET /campaigns/{id}` | Mở nháp ở đúng bước đang làm |
 | `POST /campaigns/{id}/course` · `/course/refresh` | Bước 2: chốt khoá học / lấy lại dữ liệu từ Moodle |
 | `POST /campaigns/{id}/delete` | Xoá nháp (chỉ nháp) |
-| `POST /campaigns/{id}/recipients` | Upload Excel → trả về danh sách sheet/cột |
+| `POST /campaigns/{id}/upload` | Bước 3: upload .xlsx/.csv (≤ 10 MB, chặn trước khi đọc form); file nhiều sheet → trang chọn sheet |
+| `POST /campaigns/{id}/upload/sheet` | Chọn sheet (file giữ trong RAM tối đa 10 phút) |
 | `POST /campaigns/{id}/mapping` | Lưu map + chạy kiểm tra (mục 4.2 bước 5) |
 | `GET /campaigns/{id}/preview?i=` | Render mail cho người nhận thứ i |
 | `POST /campaigns/{id}/test` | Gửi thử |

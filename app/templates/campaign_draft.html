@@ -13,8 +13,9 @@
 <h1>{{ campaign.name }}</h1>
 <p class="muted">Nháp · Bước 1: mẫu mail <strong>{{ template.name }}</strong>{% if template.archived_at %} (đã lưu trữ){% endif %}</p>
 
-<h2>Bước 2: chọn khoá học</h2>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+<h2>Bước 2: chọn khoá học</h2>
 
 {% if course %}
 <div class="card">
@@ -27,10 +28,11 @@
     <button type="submit">Lấy lại dữ liệu từ Moodle</button>
   </form>
 </div>
-<p class="muted">Bước 3 (upload người nhận) sẽ có ở ticket #8.</p>
 {% endif %}
 
-{% if not moodle_ready %}
+{% if step > 2 %}
+<p><a href="/campaigns/{{ campaign.id }}?step=2">Đổi khoá học</a></p>
+{% elif not moodle_ready %}
 <p class="error">{{ not_configured }}</p>
 {% else %}
 <form method="post" action="/campaigns/{{ campaign.id }}/course">
@@ -76,5 +78,45 @@
   category.addEventListener("change", load);
   load();
 </script>
+{% endif %}
+
+{% if step >= 3 %}
+<h2>Bước 3: danh sách người nhận</h2>
+{% if sheet_choice %}
+<div class="card">
+  File <strong>{{ sheet_choice.filename }}</strong> có nhiều sheet — chọn sheet chứa danh sách người nhận:
+  <form method="post" action="/campaigns/{{ campaign.id }}/upload/sheet">
+    <input type="hidden" name="token" value="{{ sheet_choice.token }}">
+    {% for name, count in sheet_choice.sheets %}
+      <label style="display:block"><input type="radio" name="sheet" value="{{ name }}" required> {{ name }} — {{ "hơn " ~ limits.rows if count > 10000 else count }} dòng</label>
+    {% endfor %}
+    <p><button type="submit">Dùng sheet này</button> <span class="muted">(hết hạn sau {{ limits.pending }})</span></p>
+  </form>
+</div>
+{% endif %}
+{% if campaign.upload_name %}
+<div class="card">
+  <strong>{{ campaign.upload_name }}</strong>{% if campaign.upload_sheet %} · Sheet {{ campaign.upload_sheet }}{% endif %}
+  · <strong>{{ row_count }} người nhận</strong><br>
+  Cột: {% for col in campaign.upload_columns %}<code>{{ col }}</code> {% endfor %}
+  {% if preview %}
+  <table class="list" style="margin-top:.5rem">
+    <thead><tr><th>Dòng</th>{% for col in campaign.upload_columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row_number, data in preview %}
+      <tr><td>{{ row_number }}</td>{% for col in campaign.upload_columns %}<td>{{ data[col] }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if row_count > preview|length %}<p class="muted">… và {{ row_count - preview|length }} dòng nữa.</p>{% endif %}
+  {% endif %}
+</div>
+{% endif %}
+<form method="post" action="/campaigns/{{ campaign.id }}/upload" enctype="multipart/form-data">
+  <label for="file">{{ "Upload lại (thay toàn bộ danh sách cũ)" if campaign.upload_name else "Upload file người nhận" }}: .xlsx hoặc .csv UTF-8, dòng 1 là tên cột, tối đa {{ limits.rows }} dòng, {{ limits.size }}</label><br>
+  <input type="file" id="file" name="file" accept=".xlsx,.csv" required>
+  <button type="submit">Tải lên</button>
+</form>
+<p class="muted">File chỉ được đọc trong bộ nhớ, không lưu file gốc.</p>
 {% endif %}
 {% endblock %}
