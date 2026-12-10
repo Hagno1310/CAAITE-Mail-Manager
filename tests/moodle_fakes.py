@@ -14,6 +14,7 @@ CATEGORIES = json.loads((FIXTURES / "moodle_categories.json").read_text(encoding
 REAL_COURSES = json.loads((FIXTURES / "moodle_real_courses.json").read_text(encoding="utf-8"))
 REAL_CATEGORIES = json.loads((FIXTURES / "moodle_real_categories.json").read_text(encoding="utf-8"))
 MOODLE_URL = "https://lms.ptitai.org"
+PNG_BYTES = bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + bytes(100)  # ảnh PNG giả
 
 NOW = 1767225600  # 01/01/2026
 
@@ -27,6 +28,8 @@ class FakeMoodle:
         self.courses, self.categories = courses, categories
 
     def serve_fixtures(self, request):
+        if "pluginfile.php" in request.url.path:  # tải ảnh khoá học
+            return httpx.Response(200, content=PNG_BYTES, headers={"content-type": "image/png"})
         fn = request.url.params["wsfunction"]
         body = self.courses if fn == "core_course_get_courses_by_field" else self.categories
         return httpx.Response(200, json=body)

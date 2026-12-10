@@ -20,6 +20,7 @@ services:
       - "8000:8000"
     volumes:
       - .:/app
+      - appdata:/app/data   # ảnh khoá học... không mất khi build lại
     depends_on:
       db:
         condition: service_healthy
@@ -27,3 +28,4 @@ services:
 
 volumes:
   pgdata:
+  appdata:

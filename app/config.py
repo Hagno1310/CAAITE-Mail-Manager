@@ -38,6 +38,7 @@ class Settings:
     dev_mail_redirect: str
     dev_max_per_campaign: int
     recipient_retention_days: int
+    data_dir: str
 
     @property
     def is_dev(self) -> bool:
@@ -87,4 +88,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         dev_mail_redirect=get_str("DEV_MAIL_REDIRECT"),
         dev_max_per_campaign=get_int("DEV_MAX_PER_CAMPAIGN", 5),
         recipient_retention_days=get_int("RECIPIENT_RETENTION_DAYS", 180),
+        data_dir=get_str("DATA_DIR", "data"),
     )

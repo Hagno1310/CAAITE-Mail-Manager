@@ -1,6 +1,7 @@
 """Lấy khoá học từ Moodle qua REST web service và chuẩn hoá thành trường dùng khi map (SPEC mục 5, ADR 0001)."""
 
 import html
+import json
 import logging
 import re
 import time
@@ -61,6 +62,16 @@ class Course:
     category_id: int | None
     startdate_ts: int
     fields: dict  # trường `course_*` dùng khi map, đã định dạng sẵn
+    image_source_url: str = ""  # ảnh khoá học trên Moodle (cần token), không dùng để map
+
+
+def _overview_image_url(raw: dict) -> str:
+    """Ảnh khoá học đầu tiên là ảnh bitmap; bỏ SVG (có thể chứa script, nhiều trình đọc mail chặn)."""
+    for f in raw.get("overviewfiles") or []:
+        mimetype = f.get("mimetype", "")
+        if mimetype.startswith("image/") and "svg" not in mimetype and f.get("fileurl"):
+            return f["fileurl"]
+    return ""
 
 
 def normalize_course(raw: dict, moodle_url: str) -> Course:
@@ -82,16 +93,16 @@ def normalize_course(raw: dict, moodle_url: str) -> Course:
             log.warning("Moodle: custom field '%s' trùng tên biến %s sau khi viết thường — bỏ qua", field["shortname"], name)
             continue
         fields[name] = _custom_field_value(field)
-    return Course(raw["id"], raw.get("categoryid"), int(raw.get("startdate") or 0), fields)
+    return Course(raw["id"], raw.get("categoryid"), int(raw.get("startdate") or 0), fields, _overview_image_url(raw))
 
 
-def course_snapshot(course: Course) -> dict:
+def course_snapshot(course: Course, image_url: str = "") -> dict:
     """Course → dữ liệu khoá học đã chốt (lưu jsonb). Ghi lại trường nào là HTML để đọc lại đúng kiểu."""
     return {
         "id": course.id,
         "category_id": course.category_id,
         "startdate_ts": course.startdate_ts,
-        "fields": {k: str(v) for k, v in course.fields.items()},
+        "fields": {**{k: str(v) for k, v in course.fields.items()}, "course_image_url": image_url},
         "html_fields": sorted(k for k, v in course.fields.items() if isinstance(v, Markup)),
     }
 
@@ -114,6 +125,20 @@ ERRORS_BY_CODE = {
     "invalidtoken": "Token Moodle không hợp lệ hoặc đã bị thu hồi (MOODLE_TOKEN). Xem docs/SETUP.md mục 2",
     "accessexception": "Token Moodle không có quyền gọi hàm này. Kiểm tra external service 'mailtools' (docs/SETUP.md mục 2)",
 }
+
+
+DOWNLOAD_ERRORS = {
+    "accessexception": "Service 'mailtools' trên Moodle chưa bật \"Can download files\" (docs/SETUP.md mục 2)",
+    "invalidtoken": ERRORS_BY_CODE["invalidtoken"],
+}
+
+
+def _download_error(body: bytes) -> str:
+    try:
+        code = json.loads(body).get("errorcode", "")
+    except (ValueError, AttributeError):
+        code = ""
+    return DOWNLOAD_ERRORS.get(code, f"Moodle báo lỗi khi tải file: {code or 'không rõ'}")
 
 
 def _start_of_today_vn(ts: float) -> float:
@@ -153,6 +178,26 @@ class MoodleClient:
             raise MoodleError(ERRORS_BY_CODE.get(code, f"Moodle báo lỗi: {data.get('message') or code}"))
         self._cache[function] = (self.clock(), data)
         return data
+
+    def download(self, url: str, max_bytes: int) -> bytes:
+        """Tải file từ webservice/pluginfile.php kèm token. Chỉ tải từ đúng host MOODLE_URL để token không lộ."""
+        own, target = httpx.URL(self.moodle_url), httpx.URL(url)
+        if (target.scheme, target.host, target.port) != (own.scheme, own.host, own.port):
+            raise MoodleError("Link file không thuộc MOODLE_URL — không gửi token tới host khác")
+        try:
+            with self.http.stream("GET", url, params={"token": self.token}) as response:
+                if response.status_code != 200:  # gồm cả 3xx: không theo redirect (có thể sang host khác)
+                    raise MoodleError(f"Moodle trả lỗi HTTP {response.status_code} khi tải file")
+                body = bytearray()
+                for chunk in response.iter_bytes():
+                    body += chunk
+                    if len(body) > max_bytes:
+                        raise MoodleError(f"File lớn hơn {max_bytes // (1024 * 1024)} MB")
+                if response.headers.get("content-type", "").startswith("application/json"):
+                    raise MoodleError(_download_error(bytes(body)))  # Moodle báo lỗi bằng JSON, HTTP 200
+                return bytes(body)
+        except httpx.HTTPError as e:
+            raise MoodleError(f"Không tải được file từ Moodle ({type(e).__name__})") from None
 
     def refresh(self) -> None:
         """Bỏ cache: lần gọi sau lấy dữ liệu mới từ Moodle."""

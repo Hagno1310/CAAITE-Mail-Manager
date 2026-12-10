@@ -46,7 +46,7 @@ STAFF_EMAIL = "staff@ptitai.org"
 
 
 @pytest.fixture
-def signed_in_client(settings_for, clean_db):
+def signed_in_client(settings_for, clean_db, tmp_path):
     """TestClient đã đăng nhập bằng STAFF_EMAIL (giả lập Google)."""
     from fastapi.testclient import TestClient
 
@@ -54,6 +54,7 @@ def signed_in_client(settings_for, clean_db):
     from app.main import create_app
 
     with TestClient(create_app(settings_for("dev")), follow_redirects=False) as c:
+        c.app.state.images_dir = tmp_path / "course-images"  # không ghi vào volume dev
         c.app.dependency_overrides[auth.google_identity] = lambda: {"email": STAFF_EMAIL, "email_verified": True}
         assert c.get("/auth/callback").status_code == 303
         yield c

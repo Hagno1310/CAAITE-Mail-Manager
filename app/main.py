@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import create_engine, text
 
-from app import auth, campaigns, mail_templates, moodle, render
+from app import auth, campaigns, course_images, mail_templates, moodle, render
 from app.config import Settings, load_settings
 
 log = logging.getLogger("mailtools")
@@ -37,6 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(mail_templates.build_router(templates))
     moodle.install(app, settings)
     app.include_router(campaigns.build_router(templates))
+    course_images.install(app, settings)
 
     @app.get("/healthz")
     def healthz():

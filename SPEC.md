@@ -81,6 +81,7 @@ DEV_MAX_PER_CAMPAIGN=5
 
 # Lưu trữ
 RECIPIENT_RETENTION_DAYS=180
+DATA_DIR=data                       # ảnh khoá học (volume Docker appdata)
 ```
 
 ## 4. Luồng người dùng
@@ -202,10 +203,10 @@ GET {MOODLE_URL}/webservice/rest/server.php
 | `course_enddate` | `enddate` (unix) | `dd/mm/yyyy`, giờ VN (rỗng nếu = 0) |
 | `course_category` | `categoryname` | text |
 | `course_url` | `{MOODLE_URL}/course/view.php?id={id}` | URL |
-| `course_image_url` | `overviewfiles[0]` | URL public do tool tự host (xem dưới; làm ở ticket #7) |
+| `course_image_url` | ảnh bitmap đầu tiên trong `overviewfiles` | URL public do tool tự host (xem dưới) |
 | `course_cf_<shortname>` | `customfields[]` (mọi custom field) | text. Field kiểu text có shortname chứa `fee`/`hoc_phi`/`price` và là số → `3.500.000đ`. Tên biến = shortname viết thường, ký tự khác `[a-z0-9_]` thành `_`; trùng tên thì giữ field đầu. Field kiểu date → `dd/mm/yyyy` |
 
-**Ảnh khoá học**: URL ảnh trong `overviewfiles` của Moodle cần token, không được để token lộ trong mail. Khi tạo đợt gửi, tool tải ảnh (thêm `?token=` vào URL), lưu vào `data/course-images/{course_id}.{ext}` rồi phục vụ qua `{APP_BASE_URL}/public/course-images/{course_id}.{ext}`.
+**Ảnh khoá học**: URL ảnh trong `overviewfiles` của Moodle cần token, không được để token lộ trong mail. Khi chọn/làm mới khoá học, tool tải ảnh bitmap đầu tiên (bỏ SVG; chỉ tải từ đúng host `MOODLE_URL`, kèm `?token=`), kiểm tra là PNG/JPEG/GIF/WebP ≤ 5 MB, lưu vào `{DATA_DIR}/course-images/{course_id}-{hash}.{ext}` rồi phục vụ public qua `{APP_BASE_URL}/public/course-images/{course_id}-{hash}.{ext}`. Tên file theo nội dung: ảnh đổi thì file mới, file cũ giữ lại để mail đã gửi không bị đổi ảnh hay 404. Tải ảnh lỗi không chặn việc chọn khoá (`course_image_url` rỗng). Service `mailtools` phải bật **Can download files**.
 
 ### Escape dữ liệu
 

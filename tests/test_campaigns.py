@@ -71,7 +71,8 @@ def test_snapshot_is_frozen_until_refresh(client):
     next(c for c in renamed["courses"] if c["id"] == 7)["fullname"] = "Khoá học máy (đổi tên)"
     responses = iter([COURSES, renamed])
     client.app.state.moodle = make_client(FakeMoodle(
-        lambda r: httpx.Response(200, json=next(responses) if r.url.params["wsfunction"] == "core_course_get_courses_by_field" else [])
+        lambda r: httpx.Response(404) if "pluginfile.php" in r.url.path
+        else httpx.Response(200, json=next(responses) if r.url.params["wsfunction"] == "core_course_get_courses_by_field" else [])
     ))
     cid = new_draft(client, new_template(client))
     client.post(f"/campaigns/{cid}/course", data={"course_id": 7})

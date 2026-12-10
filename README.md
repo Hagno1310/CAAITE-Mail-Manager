@@ -25,7 +25,7 @@ Tool đọc khoá học qua REST web service có sẵn của Moodle, bằng mộ
 1. *Site administration → General → Advanced features*: bật **Enable web services**.
 2. *Server → Web services → Manage protocols*: bật **REST protocol**.
 3. Tạo user `mailtools-bot` và role hệ thống chỉ có `webservice/rest:use`, `moodle/course:view`, `moodle/category:viewcourselist`; gán role cho user.
-4. *Server → Web services → External services*: tạo service `mailtools` (Enabled, Authorised users only), thêm đúng 2 hàm `core_course_get_courses_by_field`, `core_course_get_categories`; thêm `mailtools-bot` vào Authorised users.
+4. *Server → Web services → External services*: tạo service `mailtools` (Enabled, Authorised users only, **Can download files**), thêm đúng 2 hàm `core_course_get_courses_by_field`, `core_course_get_categories`; thêm `mailtools-bot` vào Authorised users.
 5. *Server → Web services → Manage tokens*: tạo token cho `mailtools-bot` + service `mailtools` (nên giới hạn IP server chạy tool).
 6. Mỗi custom field của khoá học muốn dùng trong mail (học phí, hạn đăng ký...): đặt *Visible to* = **Everyone**. Field chỉ cho giáo viên xem sẽ không có trong dữ liệu tool nhận được.
 7. Điền `MOODLE_URL` (không có `/` cuối) và `MOODLE_TOKEN` vào `.env`, khởi động lại app.

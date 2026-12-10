@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Engine, select
 
-from app import moodle, render
+from app import course_images, moodle, render
 from app.auth import CurrentUser
 from app.db import campaigns as campaigns_table
 from app.db import templates as mail_templates_table
@@ -54,6 +54,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             "campaign": campaign,
             "template": template,
             "course": moodle.snapshot_values(snapshot) if snapshot else None,
+            "image_error": snapshot.get("image_error") if snapshot else None,
             "moodle_ready": request.app.state.moodle is not None,
             "not_configured": moodle.NOT_CONFIGURED,
             "error": error,
@@ -122,7 +123,12 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             return step2_page(request, campaign, str(e), 502)
         if course is None:
             return step2_page(request, campaign, "Không tìm thấy khoá học (đã xoá hoặc đang ẩn trên Moodle)", 400)
-        update_draft(request, campaign["id"], *conditions, course_id=course.id, course_snapshot=moodle.course_snapshot(course))
+        # Lỗi tải ảnh không chặn việc chọn khoá: course_image_url rỗng, trang ghi chú lỗi.
+        image_url, image_error = course_images.store_course_image(
+            client, course, request.app.state.images_dir, request.app.state.settings.app_base_url
+        )
+        snapshot = {**moodle.course_snapshot(course, image_url), "image_error": image_error}
+        update_draft(request, campaign["id"], *conditions, course_id=course.id, course_snapshot=snapshot)
         return RedirectResponse(f"/campaigns/{campaign['id']}", status_code=303)
 
     @router.post("/{campaign_id:int}/course")

@@ -44,9 +44,9 @@ Admin Moodle thực hiện (chi tiết trong SPEC mục 5):
 
    Rồi *Assign system roles* cho `mailtools-bot`.
 5. *Server → Web services → External services → Add*:
-   - Tên `mailtools`, tick **Enabled** và **Authorised users only**.
+   - Tên `mailtools`, tick **Enabled**, **Authorised users only** và **Can download files** (để tool tải ảnh khoá học; thiếu thì báo `accessexception` khi tải ảnh).
    - *Functions → Add functions*: thêm đúng **2 hàm** `core_course_get_courses_by_field` và `core_course_get_categories`.
-   - *Authorised users*: thêm `mailtools-bot`.
+   - *Authorised users*: thêm `mailtools-bot` (thiếu bước này Moodle báo "The user is not allowed for this service" khi tạo token).
 6. *Server → Web services → Manage tokens → Create token*: user `mailtools-bot`, service `mailtools`. Có thể giới hạn IP về IP server chạy tool.
 7. `MOODLE_URL` = địa chỉ gốc Moodle, không có `/` ở cuối, ví dụ `https://lms.ptitai.org`.
 
