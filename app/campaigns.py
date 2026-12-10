@@ -54,10 +54,9 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             "campaign": campaign,
             "template": template,
             "course": moodle.snapshot_values(snapshot) if snapshot else None,
-            "image_error": snapshot.get("image_error") if snapshot else None,
             "moodle_ready": request.app.state.moodle is not None,
             "not_configured": moodle.NOT_CONFIGURED,
-            "error": error,
+            "error": error or request.session.pop("flash_error", None),
         }
         return templates.TemplateResponse(request, "campaign_step2.html", context, status_code=status)
 
@@ -127,7 +126,9 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         image_url, image_error = course_images.store_course_image(
             client, course, request.app.state.images_dir, request.app.state.settings.app_base_url
         )
-        snapshot = {**moodle.course_snapshot(course, image_url), "image_error": image_error}
+        snapshot = moodle.course_snapshot(course, image_url)
+        if image_error:  # thông báo một lần, không lưu vào dữ liệu khoá học đã chốt
+            request.session["flash_error"] = f"Không tải được ảnh khoá học: {image_error} — biến course_image_url sẽ rỗng."
         update_draft(request, campaign["id"], *conditions, course_id=course.id, course_snapshot=snapshot)
         return RedirectResponse(f"/campaigns/{campaign['id']}", status_code=303)
 

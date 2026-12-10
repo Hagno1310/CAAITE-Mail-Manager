@@ -22,7 +22,6 @@
   <strong>{{ course.course_fullname }}</strong> ({{ course.course_shortname }})<br>
   Danh mục: {{ course.course_category }} · Khai giảng: {{ course.course_startdate or "(chưa đặt)" }}
   {% if course.course_enddate %} · Kết thúc: {{ course.course_enddate }}{% endif %}<br>
-  {% if image_error %}<span class="error">Không tải được ảnh khoá học: {{ image_error }} — biến course_image_url sẽ rỗng.</span><br>{% endif %}
   <span class="muted">Dữ liệu đã chốt lúc chọn, không tự đổi theo Moodle.</span>
   <form method="post" action="/campaigns/{{ campaign.id }}/course/refresh" style="margin-top:.5rem">
     <button type="submit">Lấy lại dữ liệu từ Moodle</button>

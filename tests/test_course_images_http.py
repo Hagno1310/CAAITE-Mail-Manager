@@ -64,3 +64,15 @@ def test_image_download_failure_does_not_block_choosing_course(client):
     page = client.get(f"/campaigns/{choose_course_7(client)}").text
     assert "Khoá học máy cơ bản" in page
     assert "Không tải được ảnh khoá học" in page
+
+
+def test_image_error_is_shown_once_and_not_locked_into_course_data(client):
+    client.app.state.moodle = moodle_with_image(status=403)
+    cid = choose_course_7(client)
+    assert "Không tải được ảnh khoá học" in client.get(f"/campaigns/{cid}").text  # ngay sau khi chọn
+    assert "Không tải được ảnh khoá học" not in client.get(f"/campaigns/{cid}").text  # mở lại: không còn
+
+    from sqlalchemy import text
+    with client.app.state.engine.connect() as c:
+        snapshot = c.execute(text("SELECT course_snapshot FROM campaigns WHERE id = :id"), {"id": cid}).scalar_one()
+    assert "image_error" not in snapshot
