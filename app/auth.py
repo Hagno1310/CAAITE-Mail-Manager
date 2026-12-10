@@ -2,11 +2,12 @@
 
 import logging
 import time
+from urllib.parse import urlsplit
 from typing import Annotated
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -37,17 +38,31 @@ def is_signed_in(request: Request) -> bool:
     return user in request.app.state.settings.allowed_emails and now() - login_at <= SESSION_MAX_AGE
 
 
+def _origin(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
 class LoginRequired(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
+        # Chống CSRF từ subdomain khác: POST từ trình duyệt phải cùng nguồn với APP_BASE_URL.
+        origin = request.headers.get("origin")
+        if request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None                 and origin != _origin(request.app.state.settings.app_base_url):
+            return PlainTextResponse("Yêu cầu khác nguồn bị từ chối", status_code=403)
         if is_public(request.url.path) or is_signed_in(request):
             return await call_next(request)
         request.session.clear()
         return RedirectResponse("/login", status_code=303)
 
 
+def signed_in_email(request: Request) -> str | None:
+    """Email người đang đăng nhập, hoặc None (dùng trong layout)."""
+    return request.session.get("user")
+
+
 def current_user(request: Request) -> str:
     """Email người đang đăng nhập, dùng cho created_by/sent_by."""
-    user = request.session.get("user")
+    user = signed_in_email(request)
     if not user:
         raise HTTPException(401)
     return user

@@ -112,3 +112,16 @@ def test_google_error_shows_login_page_with_message(client):
     assert r.status_code == 400
     assert "Đăng nhập Google thất bại" in r.text
     assert "Đăng nhập bằng Google" in r.text
+
+
+@pytest.mark.parametrize("origin, allowed", [
+    (None, True),
+    ("http://localhost:8000", True),
+    ("https://evil.ptitai.org", False),
+    ("null", False),
+])
+def test_cross_origin_posts_are_refused(client, origin, allowed):
+    sign_in_as(client, STAFF)
+    headers = {"Origin": origin} if origin else {}
+    r = client.post("/logout", headers=headers)
+    assert (r.status_code != 403) == allowed

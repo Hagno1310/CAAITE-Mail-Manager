@@ -9,13 +9,16 @@
     .dev-banner { background: #c62828; color: #fff; padding: .5rem 1rem; font-weight: 600; text-align: center; }
     header, main { padding: 1rem 1.5rem; max-width: 72rem; margin: 0 auto; }
     header { border-bottom: 1px solid #ddd; }
+    table.list { border-collapse: collapse; width: 100%; }
+    table.list th, table.list td { border-bottom: 1px solid #ddd; padding: .4rem; text-align: left; }
   </style>
+  {% block head %}{% endblock %}
 </head>
 <body>
   {% if settings.is_dev %}<div class="dev-banner" role="alert">DEV MODE — mail không tới người nhận thật</div>{% endif %}
   <header>
     <strong>MailTools</strong> · Trung tâm Đào tạo chuyên sâu AI
-    {% if user %}<form method="post" action="/logout" style="float:right">{{ user }} <button type="submit">Đăng xuất</button></form>{% endif %}
+    {% set user = signed_in_email(request) %}{% if user %}<nav style="display:inline;margin-left:1rem"><a href="/templates">Mẫu mail</a></nav><form method="post" action="/logout" style="float:right">{{ user }} <button type="submit">Đăng xuất</button></form>{% endif %}
   </header>
   <main>{% block content %}{% endblock %}</main>
 </body>

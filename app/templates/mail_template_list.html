@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Mẫu mail · MailTools{% endblock %}
+{% block content %}
+<h1>Mẫu mail</h1>
+<p>
+  {% if archived %}<a href="/templates">Đang dùng</a> · <strong>Đã lưu trữ</strong>
+  {% else %}<strong>Đang dùng</strong> · <a href="/templates?archived=1">Đã lưu trữ</a>{% endif %}
+  · <a href="/templates/new">+ Tạo mẫu mail</a>
+</p>
+{% if rows %}
+<table class="list">
+  <thead><tr><th>Tên</th><th>Tiêu đề</th><th>Người tạo</th><th>Sửa lần cuối</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td><a href="/templates/{{ r.id }}">{{ r.name }}</a></td>
+      <td>{{ r.subject }}</td>
+      <td>{{ r.created_by or "" }}</td>
+      <td>{{ r.updated_at | vn_datetime }}</td>
+      <td>
+        <form method="post" action="/templates/{{ r.id }}/{{ 'restore' if archived else 'archive' }}">
+          <button type="submit">{{ "Khôi phục" if archived else "Lưu trữ" }}</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{{ "Chưa có mẫu mail nào được lưu trữ." if archived else "Chưa có mẫu mail nào." }}</p>
+{% endif %}
+{% endblock %}

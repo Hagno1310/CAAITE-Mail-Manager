@@ -145,6 +145,11 @@ def format_date(unix_ts: int | str | None) -> str:
     return datetime.fromtimestamp(ts, VN_TZ).strftime("%d/%m/%Y") if ts else ""
 
 
+def format_datetime(value: datetime | None) -> str:
+    """`dd/mm/yyyy HH:MM` theo giờ Việt Nam."""
+    return value.astimezone(VN_TZ).strftime("%d/%m/%Y %H:%M") if value else ""
+
+
 GROUPED_NUMBER = re.compile(r"-?\d{1,3}([.,]\d{3})+")
 
 

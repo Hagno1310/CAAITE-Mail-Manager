@@ -12,6 +12,7 @@ dependencies = [
     "authlib>=1.9.11",
     "itsdangerous>=2.2.0",
     "httpx>=0.29.0",
+    "python-multipart>=0.0.34",
 ]
 
 [dependency-groups]

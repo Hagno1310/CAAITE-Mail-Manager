@@ -32,7 +32,7 @@ Giúp nhân viên Trung tâm gửi mail giới thiệu khoá học tới ~2000 n
 - **Test**: pytest, chạy trên Postgres trong Docker. Test Moodle dùng fixture JSON lưu từ response thật, không gọi Moodle.
 - **Gửi mail**: SMTP của Amazon SES (thư viện `smtplib`/`aiosmtplib`).
 - **Worker gửi**: background task chạy trong cùng process FastAPI (khởi động ở `lifespan`), hàng đợi lưu ngay trong DB. Không dùng Redis/Celery. Chạy **1 process uvicorn** để chỉ có một worker.
-- **Thư viện phụ**: `openpyxl` (Excel), `httpx` (Moodle, tải ảnh), `authlib` + `itsdangerous` (Google OAuth, session cookie), `nh3` (làm sạch HTML), `email-validator`.
+- **Thư viện phụ**: `openpyxl` (Excel), `httpx` (Moodle, tải ảnh), `authlib` + `itsdangerous` (Google OAuth, session cookie), `python-multipart` (form, upload file), `nh3` (làm sạch HTML), `email-validator`.
 - **Triển khai**: Docker Compose (`app` + `postgres` + `caddy`), chạy trên server của Trung tâm, subdomain có HTTPS (ví dụ `mail.<domain-trung-tâm>`), Caddy tự lấy chứng chỉ Let's Encrypt.
 
 ### Truy cập
@@ -45,7 +45,7 @@ Giúp nhân viên Trung tâm gửi mail giới thiệu khoá học tới ~2000 n
 | `/healthz`, `/login`, `/login/google`, `/auth/callback` | Public (healthcheck Docker, luồng đăng nhập) |
 | Mọi đường dẫn khác | Phải đăng nhập Google bằng email có trong `ALLOWED_EMAILS` |
 
-Phiên đăng nhập hết hạn cứng sau 12 giờ kể từ lúc đăng nhập (không gia hạn khi dùng), và mất hiệu lực ngay khi email bị bỏ khỏi `ALLOWED_EMAILS` (sau khi khởi động lại app). Chỉ có một vai trò người dùng. Mọi hành động ghi lại `created_by`/`sent_by` (email người đăng nhập).
+Phiên đăng nhập hết hạn cứng sau 12 giờ kể từ lúc đăng nhập (không gia hạn khi dùng), và mất hiệu lực ngay khi email bị bỏ khỏi `ALLOWED_EMAILS` (sau khi khởi động lại app). Mọi request POST từ trình duyệt phải có `Origin` trùng `APP_BASE_URL` (chống CSRF từ subdomain khác); vì vậy dev phải mở đúng `http://localhost:8000`. Chỉ có một vai trò người dùng. Mọi hành động ghi lại `created_by`/`sent_by` (email người đăng nhập).
 
 ## 3. Cấu hình (biến môi trường)
 
@@ -344,7 +344,8 @@ Job hằng ngày (chạy trong worker): xoá `campaign_recipients` của các ca
 |---|---|
 | `GET /login`, `GET /login/google`, `/auth/callback`, `POST /logout` | Google OAuth |
 | `GET/POST /templates`, `/templates/{id}` | CRUD template |
-| `POST /templates/{id}/preview` | Render với dữ liệu mẫu |
+| `POST /templates/preview` | Render với dữ liệu mẫu (JSON; dùng được cả khi mẫu chưa lưu) |
+| `POST /templates/{id}/archive` · `/restore` | Lưu trữ / khôi phục |
 | `GET /moodle/courses?q=&category=` | Danh sách khoá học (JSON) |
 | `POST /campaigns` | Tạo bản nháp (template + khoá học) |
 | `POST /campaigns/{id}/recipients` | Upload Excel → trả về danh sách sheet/cột |

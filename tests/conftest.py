@@ -31,3 +31,29 @@ def settings_for(db_url):
     from tests.support import BASE_ENV
 
     return lambda env="dev": load_settings({**BASE_ENV, "DATABASE_URL": db_url, "APP_ENV": env})
+
+
+@pytest.fixture
+def clean_db(db_url):
+    """Xoá sạch dữ liệu trước mỗi test dùng DB."""
+    engine = create_engine(db_url)
+    with engine.begin() as c:
+        c.execute(text("TRUNCATE campaign_recipients, campaigns, templates, suppressions RESTART IDENTITY CASCADE"))
+    engine.dispose()
+
+
+STAFF_EMAIL = "staff@ptitai.org"
+
+
+@pytest.fixture
+def signed_in_client(settings_for, clean_db):
+    """TestClient đã đăng nhập bằng STAFF_EMAIL (giả lập Google)."""
+    from fastapi.testclient import TestClient
+
+    from app import auth
+    from app.main import create_app
+
+    with TestClient(create_app(settings_for("dev")), follow_redirects=False) as c:
+        c.app.dependency_overrides[auth.google_identity] = lambda: {"email": STAFF_EMAIL, "email_verified": True}
+        assert c.get("/auth/callback").status_code == 303
+        yield c

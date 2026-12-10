@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ tpl.name or "Mẫu mail mới" }} · MailTools{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+<style>
+  main { max-width: none; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .CodeMirror, iframe.preview { height: 70vh; border: 1px solid #ccc; width: 100%; box-sizing: border-box; }
+  .errors li { color: #c62828; } .warnings li { color: #8a6d00; }
+  label { display: block; margin: .5rem 0 .2rem; font-weight: 600; }
+  input[type=text] { width: 100%; padding: .3rem; box-sizing: border-box; }
+  .vars code { background: #eef; padding: 0 .3rem; margin-right: .3rem; }
+</style>
+{% endblock %}
+{% block content %}
+<p><a href="/templates">← Mẫu mail</a></p>
+<h1>{{ tpl.name or "Mẫu mail mới" }}</h1>
+{% if tpl.archived_at %}<p><strong>Mẫu này đã lưu trữ</strong> — không hiện trong danh sách chọn khi tạo đợt gửi.</p>{% endif %}
+<ul class="errors" id="errors">{% for e in check.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+<ul class="warnings" id="warnings">{% for w in check.warnings %}<li>⚠ {{ w }}</li>{% endfor %}</ul>
+<form method="post" action="{{ '/templates/%d' % tpl.id if tpl.id else '/templates' }}" enctype="multipart/form-data">
+  <label for="name">Tên mẫu</label>
+  <input type="text" id="name" name="name" value="{{ tpl.name }}" required>
+  <label for="subject">Tiêu đề mail</label>
+  <input type="text" id="subject" name="subject" value="{{ tpl.subject }}" required>
+  <label for="file">Import file .html (thay toàn bộ nội dung bên dưới)</label>
+  <input type="file" id="file" name="file" accept=".html,.htm,text/html">
+  <p class="vars" id="vars">Biến: {% for v in check.variables %}<code>{{ v }}</code>{% else %}(chưa có){% endfor %}</p>
+  <div class="cols">
+    <div><label for="html">HTML</label><textarea id="html" name="html">{{ tpl.html }}</textarea></div>
+    <div><label>Xem trước (dữ liệu mẫu)</label><iframe class="preview" id="preview" sandbox title="Xem trước mail"></iframe></div>
+  </div>
+  <p><button type="submit">Lưu</button></p>
+</form>
+<script>
+  const editor = CodeMirror.fromTextArea(document.getElementById("html"), { mode: "htmlmixed", lineNumbers: true, lineWrapping: true });
+  const subject = document.getElementById("subject");
+  const fileInput = document.getElementById("file");
+  const list = (el, items, prefix) => { el.replaceChildren(...items.map(t => { const li = document.createElement("li"); li.textContent = prefix + t; return li; })); };
+  let timer;
+  async function refresh() {
+    const r = await fetch("/templates/preview", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subject: subject.value, html: editor.getValue() }),
+    });
+    const data = await r.json();
+    document.getElementById("preview").srcdoc = data.html || "";
+    list(document.getElementById("errors"), data.errors, "");
+    list(document.getElementById("warnings"), data.warnings, "⚠ ");
+    const vars = document.getElementById("vars");
+    vars.replaceChildren("Biến: ", ...(data.variables.length ? data.variables.map(v => { const c = document.createElement("code"); c.textContent = v; return c; }) : ["(chưa có)"]));
+  }
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(refresh, 400); };
+  editor.on("change", schedule);
+  subject.addEventListener("input", schedule);
+  // File được nạp vào khung sửa rồi bỏ khỏi form, để những gì sửa sau đó không bị file ghi đè khi lưu.
+  fileInput.addEventListener("change", async () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    editor.setValue(await f.text());
+    fileInput.value = "";
+  });
+  editor.on("change", () => editor.save());
+  refresh();
+</script>
+{% endblock %}
