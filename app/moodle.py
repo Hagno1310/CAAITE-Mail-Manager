@@ -186,8 +186,12 @@ def build_router() -> APIRouter:
         except MoodleError as e:
             raise HTTPException(502, str(e)) from None
         if q.strip():
-            needle = fold(q)
-            courses = [c for c in courses if needle in fold(f"{c.fields['course_fullname']} {c.fields['course_shortname']}")]
+            # Khớp khi tên/shortname chứa đủ mọi từ đã gõ, không cần đúng thứ tự.
+            words = fold(q).split()
+            courses = [
+                c for c in courses
+                if all(w in fold(f"{c.fields['course_fullname']} {c.fields['course_shortname']}") for w in words)
+            ]
         if category is not None:
             wanted = _with_subcategories(category, categories)
             courses = [c for c in courses if c.category_id in wanted]

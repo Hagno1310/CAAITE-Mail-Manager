@@ -62,3 +62,8 @@ def test_requires_sign_in(settings_for):
 
     with TestClient(create_app(settings_for("dev")), follow_redirects=False) as c:
         assert c.get("/moodle/courses").status_code == 303
+
+
+def test_search_matches_all_words_in_any_position(client):
+    assert names(client.get("/moodle/courses", params={"q": "ngon ngu xu ly"})) == ["Xử lý ngôn ngữ tự nhiên"]
+    assert names(client.get("/moodle/courses", params={"q": "ngon ngu hinh anh"})) == []
