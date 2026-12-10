@@ -1,0 +1,30 @@
+[
+ {
+  "id": 1,
+  "name": "Mặc định",
+  "parent": 0,
+  "coursecount": 0,
+  "visible": 1
+ },
+ {
+  "id": 3,
+  "name": "Học máy",
+  "parent": 0,
+  "coursecount": 3,
+  "visible": 1
+ },
+ {
+  "id": 4,
+  "name": "Ngôn ngữ",
+  "parent": 0,
+  "coursecount": 1,
+  "visible": 1
+ },
+ {
+  "id": 5,
+  "name": "Thị giác",
+  "parent": 3,
+  "coursecount": 1,
+  "visible": 1
+ }
+]

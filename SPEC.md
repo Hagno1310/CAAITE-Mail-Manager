@@ -29,7 +29,7 @@ Giúp nhân viên Trung tâm gửi mail giới thiệu khoá học tới ~2000 n
 
 - **Backend/UI**: FastAPI + Jinja2 (render cả trang quản trị và mail). Trang quản trị là HTML render phía server, thêm JS tối thiểu cho preview/editor (ví dụ CodeMirror qua CDN).
 - **DB**: PostgreSQL, truy cập bằng SQLAlchemy 2 Core (không dùng ORM), migration bằng Alembic.
-- **Test**: pytest, chạy trên Postgres trong Docker. Test Moodle dùng fixture JSON lưu từ response thật, không gọi Moodle.
+- **Test**: pytest, chạy trên Postgres trong Docker. Test Moodle dùng fixture JSON lưu từ response thật, không gọi Moodle (hiện là fixture tạm dựng theo cấu trúc Moodle 4.x; thay khi có `MOODLE_TOKEN`).
 - **Gửi mail**: SMTP của Amazon SES (thư viện `smtplib`/`aiosmtplib`).
 - **Worker gửi**: background task chạy trong cùng process FastAPI (khởi động ở `lifespan`), hàng đợi lưu ngay trong DB. Không dùng Redis/Celery. Chạy **1 process uvicorn** để chỉ có một worker.
 - **Thư viện phụ**: `openpyxl` (Excel), `httpx` (Moodle, tải ảnh), `authlib` + `itsdangerous` (Google OAuth, session cookie), `python-multipart` (form, upload file), `nh3` (làm sạch HTML), `email-validator`.
@@ -71,7 +71,7 @@ MAIL_REPLY_TO=tuvan@<domain>        # mặc định, ghi đè được theo từ
 SES_CONFIGURATION_SET=mailtools     # để SES đẩy sự kiện bounce/complaint
 SEND_RATE_PER_SEC=10
 
-# Moodle
+# Moodle (không bắt buộc: thiếu thì chức năng chọn khoá học báo 503, app vẫn chạy)
 MOODLE_URL=https://lms.<domain>
 MOODLE_TOKEN=...
 
@@ -188,7 +188,8 @@ GET {MOODLE_URL}/webservice/rest/server.php
 
 - Gọi mỗi khi mở bước chọn khoá học, cache 5 phút trong bộ nhớ. Không đồng bộ định kỳ.
 - Chỉ hiện các khoá có `visible = 1` và bỏ khoá site (`id = 1`). Sắp xếp: khoá sắp khai giảng (`startdate >= hôm nay`) lên đầu, tăng dần theo ngày; sau đó đến các khoá đã khai giảng.
-- Lọc theo danh mục (`core_course_get_categories`).
+- Lọc theo danh mục (`core_course_get_categories`), gồm cả danh mục con. Tìm theo tên/shortname không phân biệt dấu, hoa thường.
+- Chuỗi Moodle trả về đã qua `format_string` (`&` → `&amp;`): tool đổi về chữ thuần trước khi render để không bị escape hai lần. Custom field `textarea` và `summary` giữ HTML đã làm sạch; link/ảnh trỏ tới `pluginfile.php` (cần token) bị bỏ.
 
 ### Trường khoá học dùng được khi map
 
@@ -201,8 +202,8 @@ GET {MOODLE_URL}/webservice/rest/server.php
 | `course_enddate` | `enddate` (unix) | `dd/mm/yyyy`, giờ VN (rỗng nếu = 0) |
 | `course_category` | `categoryname` | text |
 | `course_url` | `{MOODLE_URL}/course/view.php?id={id}` | URL |
-| `course_image_url` | `overviewfiles[0]` | URL public do tool tự host (xem dưới) |
-| `course_cf_<shortname>` | `customfields[]` (mọi custom field) | text. Field có shortname chứa `fee`/`hoc_phi`/`price` và là số → `3.500.000đ`. Field kiểu date → `dd/mm/yyyy` |
+| `course_image_url` | `overviewfiles[0]` | URL public do tool tự host (xem dưới; làm ở ticket #7) |
+| `course_cf_<shortname>` | `customfields[]` (mọi custom field) | text. Field kiểu text có shortname chứa `fee`/`hoc_phi`/`price` và là số → `3.500.000đ`. Tên biến = shortname viết thường, ký tự khác `[a-z0-9_]` thành `_`; trùng tên thì giữ field đầu. Field kiểu date → `dd/mm/yyyy` |
 
 **Ảnh khoá học**: URL ảnh trong `overviewfiles` của Moodle cần token, không được để token lộ trong mail. Khi tạo đợt gửi, tool tải ảnh (thêm `?token=` vào URL), lưu vào `data/course-images/{course_id}.{ext}` rồi phục vụ qua `{APP_BASE_URL}/public/course-images/{course_id}.{ext}`.
 

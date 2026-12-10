@@ -1,0 +1,208 @@
+"""Lấy khoá học từ Moodle qua REST web service và chuẩn hoá thành trường dùng khi map (SPEC mục 5, ADR 0001)."""
+
+import html
+import logging
+import re
+import time
+import unicodedata
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Callable
+
+import httpx
+import nh3
+from fastapi import APIRouter, FastAPI, HTTPException, Request
+from markupsafe import Markup
+
+from app import render
+from app.config import Settings
+
+log = logging.getLogger("mailtools")
+# httpx log URL đầy đủ (có wstoken) ở mức INFO — không để lộ token ra log.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+MONEY_SHORTNAMES = re.compile(r"fee|hoc_phi|price", re.IGNORECASE)
+# Ảnh/link trỏ tới pluginfile.php cần token Moodle, người nhận không mở được → bỏ.
+HTML_TAGS = nh3.ALLOWED_TAGS - {"img"}
+
+
+def _drop_pluginfile_links(tag: str, attr: str, value: str) -> str | None:
+    return None if attr == "href" and "pluginfile.php" in value else value
+
+
+def _clean_html(value: str) -> Markup:
+    """HTML từ Moodle (summary, textarea) → HTML an toàn, đánh dấu safe để không bị escape lại."""
+    return Markup(nh3.clean(value or "", tags=HTML_TAGS, attribute_filter=_drop_pluginfile_links))
+
+
+def _plain_text(value) -> str:
+    """Chuỗi Moodle đã qua format_string (`&` → `&amp;`, có thể có thẻ) → chữ thuần; Jinja sẽ escape khi render."""
+    return html.unescape(nh3.clean(str(value or ""), tags=set())).strip()
+
+
+def _custom_field_value(field: dict) -> str | Markup:
+    kind = field.get("type")
+    if kind == "date":
+        return render.format_date(field.get("valueraw"))
+    if kind == "textarea":
+        return _clean_html(field.get("value"))
+    value = _plain_text(field.get("value"))
+    if kind == "text" and value and MONEY_SHORTNAMES.search(field.get("shortname", "")):
+        try:
+            return render.format_money(value)
+        except ValueError:
+            return value
+    return value
+
+
+@dataclass(frozen=True)
+class Course:
+    id: int
+    category_id: int | None
+    startdate_ts: int
+    fields: dict  # trường `course_*` dùng khi map, đã định dạng sẵn
+
+
+def normalize_course(raw: dict, moodle_url: str) -> Course:
+    """Một khoá học Moodle → Course với các trường `course_*` sẵn sàng đổ vào mail."""
+    fields = {
+        "course_fullname": _plain_text(raw.get("fullname")),
+        "course_shortname": _plain_text(raw.get("shortname")),
+        "course_summary": _clean_html(raw.get("summary")),
+        "course_startdate": render.format_date(raw.get("startdate")),
+        "course_enddate": render.format_date(raw.get("enddate")),
+        "course_category": _plain_text(raw.get("categoryname")),
+        "course_url": f"{moodle_url}/course/view.php?id={raw['id']}",
+    }
+    for field in raw.get("customfields") or []:
+        if not field.get("shortname"):
+            continue
+        name = "course_cf_" + re.sub(r"[^a-z0-9_]", "_", field["shortname"].lower())
+        if name in fields:
+            log.warning("Moodle: custom field '%s' trùng tên biến %s sau khi viết thường — bỏ qua", field["shortname"], name)
+            continue
+        fields[name] = _custom_field_value(field)
+    return Course(raw["id"], raw.get("categoryid"), int(raw.get("startdate") or 0), fields)
+
+
+class MoodleError(Exception):
+    """Lỗi khi gọi Moodle; thông điệp dành cho người dùng."""
+
+
+CACHE_SECONDS = 300
+ERRORS_BY_CODE = {
+    "invalidtoken": "Token Moodle không hợp lệ hoặc đã bị thu hồi (MOODLE_TOKEN). Xem docs/SETUP.md mục 2",
+    "accessexception": "Token Moodle không có quyền gọi hàm này. Kiểm tra external service 'mailtools' (docs/SETUP.md mục 2)",
+}
+
+
+def _start_of_today_vn(ts: float) -> float:
+    today = datetime.fromtimestamp(ts, render.VN_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    return today.timestamp()
+
+
+class MoodleClient:
+    def __init__(self, moodle_url: str, token: str, http: httpx.Client | None = None,
+                 clock: Callable[[], float] = time.time):
+        self.moodle_url = moodle_url  # đã bỏ "/" cuối trong config
+        self.token = token
+        self.http = http or httpx.Client(timeout=10)
+        self.clock = clock
+        # ponytail: cache trong bộ nhớ một process (ADR 0002 chạy 1 process); chạy song song tệ nhất là gọi Moodle 2 lần.
+        self._cache: dict[str, tuple[float, object]] = {}
+
+    def _call(self, function: str) -> object:
+        cached = self._cache.get(function)
+        if cached and self.clock() - cached[0] < CACHE_SECONDS:
+            return cached[1]
+        try:
+            response = self.http.get(
+                f"{self.moodle_url}/webservice/rest/server.php",
+                params={"wstoken": self.token, "wsfunction": function, "moodlewsrestformat": "json"},
+            )
+        except httpx.HTTPError as e:
+            raise MoodleError(f"Không kết nối được Moodle ({type(e).__name__}). Thử lại sau") from None
+        if response.status_code != 200:
+            raise MoodleError(f"Moodle trả lỗi HTTP {response.status_code}. Thử lại sau")
+        try:
+            data = response.json()
+        except ValueError:
+            raise MoodleError("Moodle trả về dữ liệu không phải JSON — kiểm tra MOODLE_URL và đã bật REST") from None
+        if isinstance(data, dict) and "exception" in data:
+            code = data.get("errorcode", "")
+            raise MoodleError(ERRORS_BY_CODE.get(code, f"Moodle báo lỗi: {data.get('message') or code}"))
+        self._cache[function] = (self.clock(), data)
+        return data
+
+    def courses(self) -> list[Course]:
+        """Khoá đang hiển thị (bỏ khoá site id=1): khai giảng từ hôm nay trở đi lên đầu (tăng dần), rồi khoá đã khai giảng (mới trước)."""
+        data = self._call("core_course_get_courses_by_field")
+        today = _start_of_today_vn(self.clock())
+        courses = [
+            normalize_course(c, self.moodle_url)
+            for c in data.get("courses", [])
+            if c.get("visible") == 1 and c.get("id") != 1
+        ]
+        upcoming = sorted((c for c in courses if c.startdate_ts >= today), key=lambda c: c.startdate_ts)
+        started = sorted((c for c in courses if c.startdate_ts < today), key=lambda c: -c.startdate_ts)
+        return upcoming + started
+
+    def categories(self) -> list[dict]:
+        return [
+            {"id": c["id"], "name": _plain_text(c["name"]), "parent": c.get("parent", 0)}
+            for c in self._call("core_course_get_categories")
+        ]
+
+
+def fold(text: str) -> str:
+    """Bỏ dấu, chữ thường, gộp khoảng trắng — để tìm "khoa hoc may" ra "Khoá học máy"."""
+    text = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
+    return " ".join("".join(ch for ch in text if not unicodedata.combining(ch)).lower().split())
+
+
+def _with_subcategories(category_id: int, categories: list[dict]) -> set[int]:
+    ids, frontier = {category_id}, [category_id]
+    while frontier:
+        parent = frontier.pop()
+        children = [c["id"] for c in categories if c["parent"] == parent and c["id"] not in ids]
+        ids.update(children)
+        frontier += children
+    return ids
+
+
+NOT_CONFIGURED = "Chưa cấu hình Moodle (MOODLE_URL, MOODLE_TOKEN) — xem docs/SETUP.md mục 2"
+
+
+def build_router() -> APIRouter:
+    router = APIRouter(prefix="/moodle")
+
+    @router.get("/courses")
+    def list_courses(request: Request, q: str = "", category: int | None = None):
+        client: MoodleClient | None = request.app.state.moodle
+        if client is None:
+            raise HTTPException(503, NOT_CONFIGURED)
+        try:
+            courses, categories = client.courses(), client.categories()
+        except MoodleError as e:
+            raise HTTPException(502, str(e)) from None
+        if q.strip():
+            needle = fold(q)
+            courses = [c for c in courses if needle in fold(f"{c.fields['course_fullname']} {c.fields['course_shortname']}")]
+        if category is not None:
+            wanted = _with_subcategories(category, categories)
+            courses = [c for c in courses if c.category_id in wanted]
+        return {
+            "courses": [{"id": c.id, "category_id": c.category_id, **c.fields} for c in courses],
+            "categories": categories,
+        }
+
+    return router
+
+
+def install(app: FastAPI, settings: Settings) -> None:
+    """Chưa cấu hình Moodle thì app vẫn chạy; chức năng Moodle báo 503 kèm hướng dẫn."""
+    app.state.moodle = (
+        MoodleClient(settings.moodle_url, settings.moodle_token)
+        if settings.moodle_url and settings.moodle_token else None
+    )
+    app.include_router(build_router())

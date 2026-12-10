@@ -1,0 +1,154 @@
+{
+ "_note": "FIXTURE TẠM dựng theo cấu trúc core_course_get_courses_by_field (Moodle 4.x). Thay bằng response thật khi có MOODLE_TOKEN.",
+ "courses": [
+  {
+   "id": 1,
+   "fullname": "Trung tâm Đào tạo chuyên sâu AI",
+   "shortname": "CAAITE",
+   "categoryid": 0,
+   "categoryname": "",
+   "summary": "",
+   "summaryformat": 1,
+   "startdate": 0,
+   "enddate": 0,
+   "visible": 1,
+   "overviewfiles": [],
+   "customfields": [],
+   "summaryfiles": [],
+   "contacts": []
+  },
+  {
+   "id": 7,
+   "fullname": "Khoá học máy cơ bản",
+   "displayname": "Khoá học máy cơ bản",
+   "shortname": "ML101",
+   "categoryid": 3,
+   "categoryname": "Học máy",
+   "summary": "<p onclick=\"alert(1)\">Nhập môn <b>học máy</b> &amp; ứng dụng.</p><script>alert(1)</script><img src=\"https://lms.ptitai.org/webservice/pluginfile.php/1/course/summary/x.png\"><p><a href=\"https://lms.ptitai.org/webservice/pluginfile.php/1/course/summary/de-cuong.pdf\">Đề cương</a> <a href=\"https://ptitai.org/ai\">Xem thêm</a></p>",
+   "summaryformat": 1,
+   "startdate": 1772386200,
+   "enddate": 1777000000,
+   "visible": 1,
+   "overviewfiles": [
+    {
+     "filename": "ml.png",
+     "filepath": "/",
+     "filesize": 20480,
+     "mimetype": "image/png",
+     "fileurl": "https://lms.ptitai.org/webservice/pluginfile.php/25/course/overviewfiles/ml.png"
+    }
+   ],
+   "customfields": [
+    {
+     "name": "Học phí",
+     "shortname": "hoc_phi",
+     "type": "text",
+     "valueraw": "3500000",
+     "value": "3500000"
+    },
+    {
+     "name": "Hình thức",
+     "shortname": "hinh_thuc",
+     "type": "select",
+     "valueraw": "2",
+     "value": "Online"
+    },
+    {
+     "name": "Hạn đăng ký",
+     "shortname": "han_dang_ky",
+     "type": "date",
+     "valueraw": "1771000000",
+     "value": "Friday, 13 February 2026"
+    },
+    {
+     "name": "Link đăng ký",
+     "shortname": "link_dang_ky",
+     "type": "text",
+     "valueraw": "https://forms.gle/abc",
+     "value": "https://forms.gle/abc"
+    }
+   ],
+   "summaryfiles": [],
+   "contacts": []
+  },
+  {
+   "id": 8,
+   "fullname": "Xử lý ngôn ngữ tự nhiên",
+   "shortname": "NLP201",
+   "categoryid": 4,
+   "categoryname": "Ngôn ngữ",
+   "summary": "<p>NLP</p>",
+   "summaryformat": 1,
+   "startdate": 1735689600,
+   "enddate": 0,
+   "visible": 1,
+   "overviewfiles": [],
+   "customfields": [
+    {
+     "name": "Học phí",
+     "shortname": "hoc_phi",
+     "type": "text",
+     "valueraw": "",
+     "value": ""
+    }
+   ],
+   "summaryfiles": [],
+   "contacts": []
+  },
+  {
+   "id": 9,
+   "fullname": "Khoá ẩn đang soạn",
+   "shortname": "DRAFT",
+   "categoryid": 3,
+   "categoryname": "Học máy",
+   "summary": "",
+   "summaryformat": 1,
+   "startdate": 1790000000,
+   "enddate": 0,
+   "visible": 0,
+   "overviewfiles": [],
+   "customfields": [],
+   "summaryfiles": [],
+   "contacts": []
+  },
+  {
+   "id": 10,
+   "fullname": "Thị giác máy tính &amp; R&amp;D",
+   "shortname": "CV301",
+   "categoryid": 5,
+   "categoryname": "Thị giác",
+   "summary": "<p>CV</p>",
+   "summaryformat": 1,
+   "startdate": 1780000000,
+   "enddate": 0,
+   "visible": 1,
+   "overviewfiles": [],
+   "customfields": [
+    {
+     "name": "Miễn học phí",
+     "shortname": "fee_waived",
+     "type": "checkbox",
+     "valueraw": "1",
+     "value": "Yes"
+    },
+    {
+     "name": "Trang khoá",
+     "shortname": "trang",
+     "type": "text",
+     "valueraw": "https://x.vn/a?b=1&c=2",
+     "value": "<a href=\"https://x.vn/a?b=1&amp;c=2\">https://x.vn/a?b=1&amp;c=2</a>"
+    },
+    {
+     "name": "Ghi chú",
+     "shortname": "ghi_chu",
+     "type": "textarea",
+     "valueraw": "<p>Mang <b>laptop</b></p>",
+     "value": "<p>Mang <b>laptop</b></p><script>x()</script>"
+    }
+   ],
+   "summaryfiles": [],
+   "contacts": []
+  }
+ ],
+ "warnings": []
+}
