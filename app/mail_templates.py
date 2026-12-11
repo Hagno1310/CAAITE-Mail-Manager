@@ -150,6 +150,15 @@ def sample_value(name: str) -> str:
     return SAMPLE.get(name) or f"«{mapping.label(name)}»"
 
 
+def sample_subject(subject: str) -> str:
+    """Tiêu đề với dữ liệu mẫu cho danh sách (không hiện mã {{...}}); lỗi thì trả nguyên văn."""
+    try:
+        names = render.find_variables(subject, "")
+        return render.render_mail(subject, "", {n: sample_value(n) for n in names}, unsubscribe_url="#").subject
+    except (render.TemplateError, render.MissingValues):
+        return subject
+
+
 def make_preview(subject: str, html: str, layout: dict | None, base_url: str) -> dict:
     """Mail mẫu (tiêu đề, HTML) + kết quả kiểm tra. Mẫu lỗi thì trả HTML gốc kèm lỗi."""
     if layout is not None:

@@ -26,7 +26,7 @@
   {% for d in drafts %}
     <tr>
       <td><a href="/campaigns/{{ d.id }}">{{ d.name }}</a></td>
-      <td>{{ d.wizard_step }}/7 – {{ ["", "Mẫu mail", "Khoá học", "Người nhận", "Ghép thông tin", "Kiểm tra"][d.wizard_step] if d.wizard_step < 6 else "Xem trước" }}</td>
+      <td>{% if d.test_hash %}7/7 – Đã gửi thử, chờ xác nhận gửi{% elif d.wizard_step >= 5 %}5–6/7 – Kiểm tra / xem trước{% else %}{{ d.wizard_step }}/7 – {{ ["", "Mẫu mail", "Khoá học", "Người nhận", "Ghép thông tin"][d.wizard_step] }}{% endif %}</td>
       <td>{{ d.template_name or "" }}</td>
       <td>{{ d.course_snapshot.fields.course_fullname if d.course_snapshot else "(chưa chọn)" }}</td>
       <td>{{ d.created_by or "" }}</td>
@@ -54,7 +54,7 @@
       <td>{{ c.course_snapshot.fields.course_fullname if c.course_snapshot else "" }}</td>
       <td>{{ c.sent_by or c.created_by or "" }}</td>
       <td>{{ (c.started_at or c.scheduled_at) | vn_datetime }}</td>
-      <td>{{ ui.badge(c.status) }}</td>
+      <td>{% if c.status == "scheduled" and not c.started_at and c.scheduled_at %}<span class="badge badge-scheduled">Hẹn {{ c.scheduled_at | vn_datetime }}</span>{% else %}{{ ui.badge(c.status) }}{% endif %}</td>
       <td><div class="progress"><div class="bar" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Đã gửi {{ c.delivered }}/{{ c.total }}"><span style="width:{{ pct }}%"></span></div><small>{{ c.delivered }}/{{ c.total }}</small></div></td>
       <td class="num">{{ c.bounced }}</td>
       <td class="num">{{ c.failed }}</td>

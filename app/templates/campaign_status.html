@@ -77,10 +77,10 @@
     <tr>
       <td class="num">{{ p.row_number }}</td>
       <td>{{ p.email }}{% if p.last_error %}<div class="show-sm err-vi">{{ explain(p.last_error) }}</div>{% endif %}</td>
-      <td>{{ labels.get(p.status, p.status) }}</td>
+      <td class="nowrap">{{ labels.get(p.status, p.status) }}</td>
       {% if not not_started %}
       <td class="num hide-sm">{{ p.attempts }}</td>
-      <td class="hide-sm">{{ p.sent_at | vn_datetime if p.sent_at else "" }}</td>
+      <td class="hide-sm nowrap">{{ p.sent_at | vn_datetime if p.sent_at else "" }}</td>
       <td class="hide-sm">{% if p.last_error %}<div class="err-vi">{{ explain(p.last_error) }}</div><span class="err">{{ p.last_error }}</span>{% endif %}</td>
       {% endif %}
     </tr>

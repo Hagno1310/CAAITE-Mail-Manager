@@ -49,10 +49,10 @@
   </dl>
 </div>
 
-{% macro wizard_nav(back=True, forward=True) %}
+{% macro wizard_nav(back=True, forward=True, forward_primary=True) %}
 <nav class="wizard-nav" aria-label="Chuyển bước">
   {% if back and current > 2 %}<a class="btn btn-secondary" href="{{ step_url }}{{ current - 1 }}">← Quay lại</a>{% else %}<span></span>{% endif %}
-  {% if forward and current < reached %}<a class="btn" href="{{ step_url }}{{ current + 1 }}">Tiếp tục →</a>{% endif %}
+  {% if forward and current < reached %}<a class="btn{{ '' if forward_primary else ' btn-secondary' }}" href="{{ step_url }}{{ current + 1 }}">Tiếp tục →</a>{% endif %}
 </nav>
 {% endmacro %}
 
@@ -117,7 +117,7 @@
   load();
 </script>
 {% endif %}
-{{ wizard_nav(back=False) }}
+{{ wizard_nav(back=False, forward_primary=False) }}
 </section>
 {% endif %}
 
@@ -163,7 +163,7 @@
   </div>
   <span class="hint">File Excel (.xlsx) hoặc CSV. Dòng đầu tiên là tên cột (ví dụ: Email, Họ và tên). Tối đa {{ limits.rows }} người, {{ limits.size }}. File không được lưu lại trên máy chủ.</span>
 </form>
-{{ wizard_nav() }}
+{{ wizard_nav(forward_primary=False) }}
 </section>
 {% endif %}
 
@@ -220,7 +220,7 @@
   <div class="actions"><button type="submit">Lưu & kiểm tra danh sách →</button>
   {% if report %}<span class="muted">Đã lưu — lần sau dùng mẫu mail này sẽ tự ghép như vậy.</span>{% endif %}</div>
 </form>
-{{ wizard_nav(forward=campaign.mapping is not none) }}
+{{ wizard_nav(forward=campaign.mapping is not none, forward_primary=False) }}
 </section>
 {% endif %}
 
@@ -310,7 +310,7 @@
   {{ ui.field("reply_to", "Email nhận phản hồi", campaign.reply_to or settings.mail_reply_to, type="email",
                hint="Người nhận bấm Trả lời sẽ gửi về địa chỉ này. Để trống thì người nhận không trả lời được.",
                attrs={"class": "w-md", "placeholder": "vd. tuyensinh@ptitai.org"}) }}
-  {{ ui.field("send_at", "Hẹn giờ gửi (giờ Việt Nam)", type="datetime-local", hint="Để trống để gửi ngay.") }}
+  {{ ui.field("send_at", "Hẹn giờ gửi (giờ Việt Nam)", type="datetime-local", hint="Để trống để gửi ngay. Ví dụ hẹn: 15/01/2027 08:00 (ô có thể hiện theo kiểu tháng/ngày của trình duyệt — xem dòng xác nhận bên dưới).") }}
   <p class="muted" id="send-at-echo" aria-live="polite"></p>
   <div class="field"><label for="confirm-count">Gõ <strong>{{ p.total }}</strong> (số người nhận) để xác nhận</label>
   <input id="confirm-count" name="confirm_count" inputmode="numeric" autocomplete="off" required size="8"></div>

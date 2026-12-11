@@ -13,6 +13,7 @@ BASE_ENV = {
     "SMTP_USER": "smtp-user",
     "SMTP_PASS": "smtp-pass",
     "MAIL_FROM": "MailTools <noreply@example.com>",
+    "MAIL_REPLY_TO": "tuyensinh@example.com",
 }
 
 

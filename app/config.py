@@ -59,6 +59,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         missing.append("ALLOWED_EMAILS")
     if missing:
         raise ConfigError(f"Thiếu biến môi trường bắt buộc: {', '.join(missing)}. Xem .env.example và docs/SETUP.md")
+    if get_str("APP_ENV") == "prod" and not get_str("MAIL_REPLY_TO"):
+        # Địa chỉ thật để người nhận trả lời / xin nhận lại mail (List-Unsubscribe mailto, trang huỷ nhận mail).
+        raise ConfigError("Thiếu biến môi trường bắt buộc ở prod: MAIL_REPLY_TO. Xem docs/SETUP.md mục 3")
     if get_str("APP_ENV") not in ("dev", "prod"):
         raise ConfigError(f"APP_ENV phải là 'dev' hoặc 'prod', đang là {get_str('APP_ENV')!r}")
 

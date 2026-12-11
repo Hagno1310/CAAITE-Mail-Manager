@@ -11,7 +11,7 @@
   <fieldset>
     <legend>Mẫu mail</legend>
     {% for t in mail_templates %}
-      <label class="choice"><input type="radio" name="template_id" value="{{ t.id }}" required> <span>{{ t.name }} <span class="muted">— {{ t.subject }}</span></span></label>
+      <label class="choice"><input type="radio" name="template_id" value="{{ t.id }}" required{% if mail_templates | length == 1 %} checked{% endif %}> <span>{{ t.name }} <span class="muted">— {{ t.subject | sample_subject }}</span></span></label>
     {% endfor %}
   </fieldset>
   <button type="submit">Tạo nháp và chọn khoá học →</button>

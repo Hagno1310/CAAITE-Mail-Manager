@@ -16,7 +16,7 @@
   {% for r in rows %}
     <tr>
       <td><a href="/templates/{{ r.id }}">{{ r.name }}</a></td>
-      <td>{{ r.subject }}</td>
+      <td>{{ r.subject | sample_subject }}</td>
       <td><span class="badge{{ ' badge-scheduled' if r.layout is not none }}">{{ "Bố cục chuẩn" if r.layout is not none else "HTML tự viết" }}</span></td>
       <td>{{ r.created_by or "" }}</td>
       <td>{{ r.updated_at | vn_datetime }}</td>

@@ -52,3 +52,15 @@ def test_allowed_emails_parsed_lowercase_and_trimmed():
 def test_allowed_emails_of_only_commas_counts_as_missing():
     with pytest.raises(ConfigError, match="ALLOWED_EMAILS"):
         load_settings({**BASE, "ALLOWED_EMAILS": " , ,"})
+
+
+def test_prod_requires_a_real_reply_to_address():
+    """Người nhận cần một địa chỉ thật để trả lời / xin nhận lại mail — không phải noreply."""
+    import pytest
+
+    from app.config import ConfigError, load_settings
+    from tests.support import BASE_ENV
+
+    with pytest.raises(ConfigError, match="MAIL_REPLY_TO"):
+        load_settings({**BASE_ENV, "APP_ENV": "prod", "MAIL_REPLY_TO": ""})
+    assert load_settings({**BASE_ENV, "APP_ENV": "dev", "MAIL_REPLY_TO": ""}).mail_reply_to == ""

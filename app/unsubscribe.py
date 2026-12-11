@@ -7,7 +7,6 @@ import base64
 import binascii
 import hashlib
 import hmac
-from email.utils import parseaddr
 
 from fastapi import APIRouter, Request
 from fastapi.templating import Jinja2Templates
@@ -66,7 +65,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         if email is None:
             return templates.TemplateResponse(request, "unsubscribe.html", {"state": "invalid"}, status_code=400)
         settings = request.app.state.settings
-        contact = settings.mail_reply_to or parseaddr(settings.mail_from)[1]
+        contact = settings.mail_reply_to  # không có địa chỉ trả lời thật thì không hiện dòng liên hệ (tránh noreply)
         return templates.TemplateResponse(request, "unsubscribe.html",
                                           {"state": state, "email": email, "token": token, "contact": contact},
                                           status_code=status)

@@ -82,7 +82,7 @@ def explain_error(raw: str | None) -> str:
     rules = [
         ("dev mode", "Bỏ qua ở chế độ dev (chỉ gửi vài mail đầu để thử)"),
         ("không nhận mail nữa", "Người này đã huỷ nhận mail / địa chỉ hỏng — không gửi"),
-        ("not verified", "Địa chỉ chưa được xác minh trên Amazon SES (tài khoản SES còn ở chế độ thử)"),
+        ("not verified", "Địa chỉ chưa được xác minh trên Amazon SES (tài khoản còn ở chế độ thử) — báo quản trị nâng cấp tài khoản SES; gửi lại sẽ không được"),
         ("blacklist", "Máy chủ nhận chặn mail (địa chỉ hoặc tên miền bị đưa vào danh sách đen)"),
         ("5.1.1", "Địa chỉ email không tồn tại"),
         ("user unknown", "Địa chỉ email không tồn tại"),

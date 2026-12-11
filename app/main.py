@@ -53,7 +53,8 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
     templates.env.globals["settings"] = settings
     templates.env.filters["vn_datetime"] = render.format_datetime
-    templates.env.filters["label"] = mapping.label  # tên dễ hiểu cho biến / trường khoá học
+    templates.env.filters["label"] = mapping.label
+    templates.env.filters["sample_subject"] = mail_templates.sample_subject  # tên dễ hiểu cho biến / trường khoá học
     templates.env.globals["signed_in_email"] = auth.signed_in_email
 
     auth.install(app, settings, templates)

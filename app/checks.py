@@ -50,10 +50,11 @@ class Report:
     def problem_lists(self) -> list[tuple[str, list[str], str]]:
         """Các dòng bị loại / cảnh báo để hiện trên trang (thiếu dữ liệu hiện riêng vì chặn gửi)."""
         lists = [
-            ("Đã loại — email sai định dạng", [f"dòng {n}: {e}" for n, e in self.invalid], ""),
-            ("Đã loại — email trùng (giữ dòng đầu)", [f"dòng {n}: {e} (trùng dòng {first})" for n, e, first in self.duplicates], ""),
-            ("Đã loại — không nhận mail nữa", [f"dòng {n}: {e}" for n, e in self.suppressed], ""),
-            ("Lưu ý — ngoài PTIT (vẫn gửi)", [f"dòng {n}: {e}" for n, e in self.outside_domain], "warning"),
+            ("Đã loại — email sai định dạng", [f"dòng Excel số {n}: {e}" for n, e in self.invalid], ""),
+            ("Đã loại — email trùng (giữ dòng đầu)",
+             [f"dòng Excel số {n}: {e} (trùng dòng {first})" for n, e, first in self.duplicates], ""),
+            ("Đã loại — không nhận mail nữa", [f"dòng Excel số {n}: {e}" for n, e in self.suppressed], ""),
+            ("Lưu ý — ngoài PTIT (vẫn gửi)", [f"dòng Excel số {n}: {e}" for n, e in self.outside_domain], "warning"),
         ]
         return [item for item in lists if item[1]]
 

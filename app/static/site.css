@@ -107,6 +107,8 @@ dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; font-variant-numer
 .tabs strong { background: var(--primary-soft); color: var(--primary); }
 .tabs a:not(.btn) { color: var(--ink-2); } .tabs a:not(.btn):hover { background: var(--surface); }
 .tabs .push { margin-left: auto; }
+details.card.warning { padding: var(--s-4); font-size: inherit; }
+td.nowrap, .nowrap { white-space: nowrap; }
 .back { display: inline-block; margin-bottom: var(--s-2); font-size: 14px; text-decoration: none; }
 
 /* Wizard */
@@ -132,6 +134,7 @@ dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; font-variant-numer
   button, .btn, input:not([type=checkbox]):not([type=radio]):not([type=file]), select { min-height: 44px; }
   h1 { font-size: 24px; }
   .brand span { display: none; }
+  .site-nav { flex-wrap: wrap; overflow: visible; }
   .site-header .inner { gap: var(--s-2) var(--s-3); padding-top: var(--s-2); padding-bottom: var(--s-2); }
   .site-user { margin-left: 0; width: 100%; justify-content: space-between; }
 }

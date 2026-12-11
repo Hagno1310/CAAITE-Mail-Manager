@@ -81,6 +81,6 @@ def test_errors_csv_lists_problem_rows_in_order_and_defuses_formulas():
 def test_problem_lists_for_display_skip_empty_kinds():
     report = checks.check_rows(rows(("x", "X"), ("g@gmail.com", "G")), MAPPING)
     assert report.problem_lists() == [
-        ("Đã loại — email sai định dạng", ["dòng 2: x"], ""),
-        ("Lưu ý — ngoài PTIT (vẫn gửi)", ["dòng 3: g@gmail.com"], "warning"),
+        ("Đã loại — email sai định dạng", ["dòng Excel số 2: x"], ""),
+        ("Lưu ý — ngoài PTIT (vẫn gửi)", ["dòng Excel số 3: g@gmail.com"], "warning"),
     ]

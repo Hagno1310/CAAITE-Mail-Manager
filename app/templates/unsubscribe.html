@@ -9,7 +9,7 @@
   {% elif state == "done" %}
   <h1>Đã huỷ nhận mail</h1>
   {{ ui.alert("Từ nay %s sẽ không nhận mail giới thiệu khoá học từ Trung tâm nữa." % email, "notice") }}
-  <p class="muted">Bấm nhầm? Gửi mail tới <a href="mailto:{{ contact }}">{{ contact }}</a> để được nhận lại.</p>
+  {% if contact %}<p class="muted">Bấm nhầm? Gửi mail tới <a href="mailto:{{ contact }}">{{ contact }}</a> để được nhận lại.</p>{% endif %}
   {% else %}
   <h1>Huỷ nhận mail</h1>
   <p>Bạn sẽ không nhận mail giới thiệu khoá học từ Trung tâm Đào tạo chuyên sâu AI – PTIT nữa.</p>
