@@ -4,7 +4,7 @@
 {% block content %}
 {{ ui.back("/campaigns", "Đợt gửi") }}
 <h1>Tạo đợt gửi — Bước 1: chọn mẫu mail</h1>
-{{ ui.alert(error) }}
+{{ ui.alert(error, flash=True) }}
 {% if mail_templates %}
 <form method="post" action="/campaigns">
   {{ ui.field("name", "Tên đợt gửi", hint="Để trống: tự đặt theo tên mẫu + ngày", attrs={"class": "w-md"}) }}

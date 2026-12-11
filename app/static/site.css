@@ -1,7 +1,7 @@
 /* MailTools — token và thành phần theo DESIGN.md. Trang chỉ dùng class ở đây (qua macro trong components.html). */
 :root {
   --primary: #0f47ad; --primary-hover: #0d3c93; --primary-soft: #e8eefa;
-  --ink: #1d2125; --ink-2: #495057; --muted: #6a737b;
+  --ink: #1d2125; --ink-2: #495057; --muted: #5f676f;
   --line: #dee2e6; --canvas: #f8f9fa; --surface: #ffffff;
   --danger: #ca3120; --danger-soft: #fbeceb;
   --warning: #8a5a00; --warning-soft: #fdf3dc;
@@ -14,14 +14,17 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 15px/1.55 var(--font); }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 16px/1.55 var(--font); }
 a { color: var(--primary); text-underline-offset: 2px; }
 a:hover { color: var(--primary-hover); }
 code { font-family: var(--mono); font-size: 13px; background: var(--primary-soft); color: var(--primary); padding: 1px 6px; border-radius: 4px; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.skip-link { position: absolute; left: var(--s-2); top: -40px; background: var(--primary); color: #fff; padding: var(--s-2) var(--s-3); border-radius: var(--radius); z-index: 10; }
+.skip-link:focus { top: var(--s-2); color: #fff; }
 
-h1 { font: 700 28px/1.2 var(--font-heading); letter-spacing: -0.01em; margin: var(--s-2) 0 var(--s-5); }
-h2 { font: 600 20px/1.3 var(--font-heading); margin: var(--s-6) 0 var(--s-3); }
+h1 { font: 700 28px/1.2 var(--font-heading); letter-spacing: -0.01em; margin: var(--s-2) 0 var(--s-5); text-wrap: balance; }
+h1, h2 { overflow-wrap: anywhere; }
+h2 { font: 600 20px/1.3 var(--font-heading); margin: var(--s-6) 0 var(--s-3); text-wrap: balance; }
 h3 { font: 600 16px/1.4 var(--font); margin: var(--s-4) 0 var(--s-2); }
 p { margin: 0 0 var(--s-3); }
 
@@ -46,6 +49,7 @@ main.wide { max-width: none; }
 button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   min-height: 36px; padding: 0 14px; border-radius: var(--radius); font: 500 14px/1 var(--font);
   cursor: pointer; text-decoration: none; border: 1px solid var(--primary); background: var(--primary); color: #fff; }
+button[disabled] { opacity: .5; cursor: progress; }
 button:hover, .btn:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
 .btn-secondary { background: var(--surface); border-color: var(--line); color: var(--ink); }
 .btn-secondary:hover { background: var(--canvas); border-color: var(--line); color: var(--ink); }
@@ -76,7 +80,7 @@ legend { font-weight: 600; font-size: 14px; padding: 0 var(--s-1); }
 .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 var(--s-4); }
 table.list { border-collapse: collapse; width: 100%; font-size: 14px; }
 table.list th { background: var(--canvas); color: var(--ink-2); font-size: 13px; font-weight: 600; text-align: left; }
-table.list th, table.list td { padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--line); vertical-align: top; }
+table.list th, table.list td { padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
 table.list tr:last-child td { border-bottom: 0; }
 table.list td.num, table.list th.num { text-align: right; font-variant-numeric: tabular-nums; }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--s-2) var(--s-5); margin: 0; font-size: 14px; }
@@ -107,8 +111,20 @@ dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; font-variant-numer
 .step.current { border-left-color: var(--primary); }
 .step > h2 { margin-top: 0; }
 
+/* Thanh bước wizard */
+.stepper { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); list-style: none; padding: 0; margin: 0 0 var(--s-5); counter-reset: step; font-size: 13px; }
+.stepper li { counter-increment: step; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.stepper li::before { content: counter(step); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 12px; }
+.stepper li.done::before { content: "✓"; background: var(--success-soft); border-color: var(--success-soft); color: var(--success); }
+.stepper li[aria-current="step"] { color: var(--primary); font-weight: 600; }
+.stepper li[aria-current="step"]::before { background: var(--primary); border-color: var(--primary); color: #fff; }
+.stepper li + li::after { order: -1; content: ""; width: 16px; height: 1px; background: var(--line); }
+.stepper a { color: inherit; }
+
 @media (max-width: 640px) {
   main, .site-header .inner { padding-left: var(--s-4); padding-right: var(--s-4); }
+  button, .btn, input:not([type=checkbox]):not([type=radio]):not([type=file]), select { min-height: 44px; }
   h1 { font-size: 24px; }
   .brand span { display: none; }
   .site-header .inner { gap: var(--s-2) var(--s-3); padding-top: var(--s-2); padding-bottom: var(--s-2); }

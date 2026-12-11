@@ -1,7 +1,8 @@
 {# Component dùng chung (DESIGN.md mục 5). Dùng: {% import "components.html" as ui %} rồi {{ ui.alert(...) }}. #}
 
-{% macro alert(message, kind="error") -%}
-{% if message %}<p class="{{ kind }}" role="{{ 'alert' if kind in ('error', 'warning') else 'status' }}">{{ message }}</p>{% endif %}
+{# flash=True: thông báo sau khi gửi form — trang tự đưa focus tới đây. #}
+{% macro alert(message, kind="error", flash=False) -%}
+{% if message %}<p class="{{ kind }}" role="{{ 'alert' if kind in ('error', 'warning') else 'status' }}"{% if flash %} tabindex="-1" data-flash{% endif %}>{{ message }}</p>{% endif %}
 {%- endmacro %}
 
 {% macro back(url, label) -%}
