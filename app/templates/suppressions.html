@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% import "components.html" as ui %}
+{% block title %}Không nhận mail nữa · MailTools{% endblock %}
+{% block content %}
+<h1>Không nhận mail nữa</h1>
+<p class="muted">Các địa chỉ dưới đây <strong>không bao giờ</strong> được gửi mail: người tự huỷ nhận, địa chỉ hỏng (mail bị trả về), người báo spam, hoặc do Trung tâm thêm tay. Bước 5 của mọi đợt gửi tự loại các địa chỉ này.</p>
+{{ ui.alert(error, "warning", flash=True) }}
+{{ ui.alert(notice, "notice", flash=True) }}
+
+<form method="get" action="/suppressions" class="actions">
+  <input type="search" name="q" value="{{ q }}" placeholder="Tìm theo email…" aria-label="Tìm theo email" class="w-md">
+  <select name="reason" aria-label="Lọc theo lý do">
+    <option value="">Mọi lý do ({{ counts.values() | sum }})</option>
+    {% for key, label in labels.items() %}<option value="{{ key }}" {{ "selected" if reason == key }}>{{ label }} ({{ counts.get(key, 0) }})</option>{% endfor %}
+  </select>
+  <button type="submit" class="btn-secondary">Lọc</button>
+</form>
+
+{% if rows %}
+<div class="table-wrap">
+<table class="list">
+  <thead><tr><th>Email</th><th>Lý do</th><th>Ghi chú</th><th>Từ lúc</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.email }}</td>
+      <td>{{ labels.get(r.reason, r.reason) }}</td>
+      <td>{{ r.detail or "" }}</td>
+      <td>{{ r.created_at | vn_datetime }}</td>
+      <td><form class="inline" method="post" action="/suppressions/delete" onsubmit='return confirm({{ ("Gỡ " ~ r.email ~ "? Địa chỉ này sẽ nhận mail ở các đợt gửi sau.") | tojson }})'>
+        <input type="hidden" name="email" value="{{ r.email }}"><button type="submit" class="btn-danger btn-sm">Gỡ</button></form></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if rows | length == page_size %}<p class="muted">Hiện {{ page_size }} địa chỉ mới nhất — dùng ô tìm kiếm để tìm địa chỉ cụ thể.</p>{% endif %}
+{% else %}
+<div class="card"><p>{{ "Không tìm thấy địa chỉ nào." if q or reason else "Danh sách đang trống." }}</p></div>
+{% endif %}
+
+<h2>Thêm tay</h2>
+<form method="post" action="/suppressions" class="card">
+  <div class="field">
+    <label for="emails">Email (mỗi dòng một địa chỉ, hoặc cách nhau bởi dấu phẩy)</label>
+    <textarea id="emails" name="emails" rows="4" required class="full" placeholder="sv.a@stu.ptit.edu.vn"></textarea>
+  </div>
+  {{ ui.field("detail", "Ghi chú (không bắt buộc)", hint="Ví dụ: SV gọi điện xin không nhận mail.", attrs={"class": "w-md"}) }}
+  <button type="submit">Thêm vào danh sách</button>
+</form>
+{% endblock %}

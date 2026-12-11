@@ -18,6 +18,7 @@ from app import (
     mapping,
     moodle,
     render,
+    suppressions_page,
     unsubscribe,
     worker,
 )
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     moodle.install(app, settings)
     campaigns.install(app, templates)
     app.include_router(unsubscribe.build_router(templates))
+    app.include_router(suppressions_page.build_router(templates))
     course_images.install(app, settings)
 
     @app.get("/healthz")

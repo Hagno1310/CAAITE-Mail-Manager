@@ -71,7 +71,7 @@ select, textarea { min-height: 36px; padding: 0 10px; border: 1px solid var(--li
   background: var(--surface); color: var(--ink); font: 400 14px/1.4 var(--font); max-width: 100%; }
 textarea { padding: var(--s-2) 10px; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
-input.full { width: 100%; }
+input.full, textarea.full { width: 100%; }
 input[type=file] { font: 400 14px var(--font); }
 fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s-3) var(--s-4); margin: 0 0 var(--s-4); background: var(--surface); }
 legend { font-weight: 600; font-size: 14px; padding: 0 var(--s-1); }

@@ -24,6 +24,7 @@
         <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>Hướng dẫn</a>
         <a href="/campaigns"{% if path.startswith("/campaigns") %} aria-current="page"{% endif %}>Đợt gửi</a>
         <a href="/templates"{% if path.startswith("/templates") %} aria-current="page"{% endif %}>Mẫu mail</a>
+        <a href="/suppressions"{% if path.startswith("/suppressions") %} aria-current="page"{% endif %}>Không nhận mail</a>
       </nav>
       <form class="site-user" method="post" action="/logout">{{ user }} <button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
       {% endif %}
