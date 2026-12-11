@@ -16,8 +16,9 @@
   {% if settings.is_dev %}<div class="dev-banner" role="note">DEV MODE — mail không tới người nhận thật (mọi mail về {{ settings.dev_mail_redirect }})</div>{% endif %}
   <header class="site-header">
     <div class="inner">
-      <a class="brand" href="/"><img src="/static/logo.png" alt="CAAITE"><strong>MailTools</strong><span>Trung tâm Đào tạo chuyên sâu AI</span></a>
       {% set user = signed_in_email(request) %}
+      {% if user %}<a class="brand" href="/"><img src="/static/logo.png" alt="CAAITE"><strong>MailTools</strong><span>Trung tâm Đào tạo chuyên sâu AI</span></a>
+      {% else %}<span class="brand"><img src="/static/logo.png" alt="CAAITE"><strong>Trung tâm Đào tạo chuyên sâu AI – PTIT</strong></span>{% endif %}
       {% if user %}
       {% set path = request.url.path %}
       <nav class="site-nav" aria-label="Chính">

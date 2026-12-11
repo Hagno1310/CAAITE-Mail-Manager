@@ -72,8 +72,34 @@ def list_drafts(engine: Engine) -> list[dict]:
 
 RECIPIENT_STATUS_LABELS = {
     "pending": "Chờ gửi", "sending": "Đang gửi", "sent": "Đã gửi", "failed": "Lỗi", "skipped": "Bỏ qua",
-    "cancelled": "Đã huỷ", "bounced": "Địa chỉ hỏng (bounce)", "complained": "Báo spam",
+    "cancelled": "Đã huỷ", "bounced": "Địa chỉ hỏng", "complained": "Báo spam",
 }
+
+
+def explain_error(raw: str | None) -> str:
+    """Lỗi gửi mail (nguyên văn SMTP, tiếng Anh) → một câu tiếng Việt người dùng hiểu được; nguyên văn vẫn hiện bên dưới."""
+    text = (raw or "").lower()
+    rules = [
+        ("dev mode", "Bỏ qua ở chế độ dev (chỉ gửi vài mail đầu để thử)"),
+        ("không nhận mail nữa", "Người này đã huỷ nhận mail / địa chỉ hỏng — không gửi"),
+        ("not verified", "Địa chỉ chưa được xác minh trên Amazon SES (tài khoản SES còn ở chế độ thử)"),
+        ("blacklist", "Máy chủ nhận chặn mail (địa chỉ hoặc tên miền bị đưa vào danh sách đen)"),
+        ("5.1.1", "Địa chỉ email không tồn tại"),
+        ("user unknown", "Địa chỉ email không tồn tại"),
+        ("mailbox full", "Hộp thư người nhận đã đầy"),
+        ("throttl", "Gửi quá nhanh, máy chủ yêu cầu chậm lại"),
+        ("disconnected", "Mất kết nối tới máy chủ gửi mail"),
+        ("timed out", "Máy chủ gửi mail không phản hồi kịp"),
+        ("thiếu", "Mail thiếu nội dung cho một chỗ trống"),
+    ]
+    for needle, message in rules:
+        if needle in text:
+            return message
+    if text[:1] == "4":
+        return "Lỗi tạm thời ở máy chủ nhận, đã thử gửi lại nhưng không được"
+    if text[:1] == "5":
+        return "Máy chủ nhận từ chối mail"
+    return "Không gửi được mail" if text else ""
 
 
 def list_launched(engine: Engine) -> list[dict]:
@@ -386,7 +412,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             template = None
         if template is None or template["archived_at"] is not None:
             return step1_page(request, "Mẫu mail không tồn tại hoặc đã lưu trữ — chọn mẫu khác", 400)
-        today = datetime.now(render.VN_TZ).strftime("%d/%m/%Y")
+        today = datetime.now(render.VN_TZ).strftime("%d/%m/%Y %H:%M")  # có giờ: nhiều nháp cùng ngày vẫn phân biệt được
         values = {
             "name": name.strip() or f"{template['name']} – {today}",
             "template_id": template_id,
@@ -436,7 +462,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             "counts": status_counts(engine, campaign["id"]), "labels": RECIPIENT_STATUS_LABELS,
             "people": people, "filter_status": filter_status, "page_size": PAGE_SIZE,
             "mail": mail, "mail_error": mail_error, "mail_email": shown.email if shown else None, "mail_i": max(i, 1),
-            "retention_days": request.app.state.settings.recipient_retention_days,
+            "retention_days": request.app.state.settings.recipient_retention_days, "explain": explain_error,
         }
         return templates.TemplateResponse(request, "campaign_status.html", context)
 

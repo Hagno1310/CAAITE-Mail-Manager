@@ -11,14 +11,18 @@
   .bar > span { display: block; height: 100%; background: var(--primary); transition: width .4s ease; }
   @media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
   iframe.mail-preview { width: 100%; height: 60vh; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
-  .err { color: var(--danger); font-family: var(--mono); font-size: 12px; }
+  .err { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .err-vi { color: var(--danger); font-size: 13px; }
+  .show-sm { display: none; }
+  @media (max-width: 640px) { .hide-sm { display: none; } .show-sm { display: block; } }
 </style>
 {% endblock %}
 {% block content %}
 {% set sent = counts.get("sent", 0) %}
 {% set pct = (100 * sent / campaign.total) | round | int if campaign.total else 0 %}
 {{ ui.back("/campaigns", "Đợt gửi") }}
-<h1>{{ campaign.name }} <span id="badge">{{ ui.badge(campaign.status) }}</span></h1>
+{% set not_started = not campaign.started_at %}
+<h1>{{ campaign.name }} <span id="badge">{% if campaign.status == "scheduled" and not_started and campaign.scheduled_at %}<span class="badge badge-scheduled">Hẹn {{ campaign.scheduled_at | vn_datetime }}</span>{% else %}{{ ui.badge(campaign.status) }}{% endif %}</span></h1>
 <p>{% if course %}Khoá học: <strong>{{ course.course_fullname }}</strong> · {% endif %}Người gửi: {{ campaign.sent_by or campaign.created_by or "—" }}{% if campaign.env == "dev" %} <span class="muted">· chế độ dev</span>{% endif %}</p>
 
 {% if campaign.status == "scheduled" and campaign.scheduled_at and not campaign.started_at %}
@@ -36,7 +40,7 @@
   <div class="kpi"><b id="k-failed">{{ counts.get("failed", 0) }}</b><span>lỗi</span></div>
 </div>
 <div class="bar" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Tiến độ gửi"><span id="bar" style="width:{{ pct }}%"></span></div>
-<p class="muted">“Đã gửi” = Amazon SES đã nhận mail. Bắt đầu: {{ campaign.started_at | vn_datetime if campaign.started_at else "—" }}{% if campaign.finished_at %} · Xong: {{ campaign.finished_at | vn_datetime }}{% endif %}{% if campaign.status in ("scheduled", "sending") %} · Số liệu tự cập nhật{% endif %}.</p>
+<p class="muted">“Đã gửi” = máy chủ gửi mail đã nhận và chuyển đi.{% if campaign.started_at %} Bắt đầu: {{ campaign.started_at | vn_datetime }}{% endif %}{% if campaign.finished_at %} · Xong: {{ campaign.finished_at | vn_datetime }}{% endif %}{% if campaign.status in ("scheduled", "sending") %} · Số liệu tự cập nhật{% endif %}</p>
 
 <div class="actions">
   {% if campaign.status == "sending" or (campaign.status == "scheduled" and campaign.started_at) %}
@@ -67,16 +71,18 @@
 {% if people %}
 <div class="table-wrap">
 <table class="list">
-  <thead><tr><th class="num">Dòng</th><th>Email</th><th>Trạng thái</th><th class="num">Lần thử</th><th>Gửi lúc</th><th>Lỗi (nguyên văn)</th></tr></thead>
+  <thead><tr><th class="num">Dòng</th><th>Email</th><th>Trạng thái</th>{% if not not_started %}<th class="num hide-sm">Lần thử</th><th class="hide-sm">Gửi lúc</th><th class="hide-sm">Lỗi</th>{% endif %}</tr></thead>
   <tbody>
   {% for p in people %}
     <tr>
       <td class="num">{{ p.row_number }}</td>
-      <td>{{ p.email }}</td>
+      <td>{{ p.email }}{% if p.last_error %}<div class="show-sm err-vi">{{ explain(p.last_error) }}</div>{% endif %}</td>
       <td>{{ labels.get(p.status, p.status) }}</td>
-      <td class="num">{{ p.attempts }}</td>
-      <td>{{ p.sent_at | vn_datetime if p.sent_at else "" }}</td>
-      <td>{% if p.last_error %}<span class="err">{{ p.last_error }}</span>{% endif %}</td>
+      {% if not not_started %}
+      <td class="num hide-sm">{{ p.attempts }}</td>
+      <td class="hide-sm">{{ p.sent_at | vn_datetime if p.sent_at else "" }}</td>
+      <td class="hide-sm">{% if p.last_error %}<div class="err-vi">{{ explain(p.last_error) }}</div><span class="err">{{ p.last_error }}</span>{% endif %}</td>
+      {% endif %}
     </tr>
   {% endfor %}
   </tbody>
@@ -89,7 +95,7 @@
 <p class="muted">Không có người nhận nào ở trạng thái này.</p>
 {% endif %}
 
-<h2 id="mail">Mail đã gửi trông như thế nào</h2>
+<h2 id="mail">{{ "Mail sẽ gửi trông như thế nào" if not_started else "Mail đã gửi trông như thế nào" }}</h2>
 {% if mail %}
 <p>Mail của <strong>{{ mail_email }}</strong> — tiêu đề “<strong>{{ mail.subject }}</strong>”
   · <a href="/campaigns/{{ campaign.id }}?i={{ mail_i + 1 }}#mail">người tiếp theo ›</a></p>

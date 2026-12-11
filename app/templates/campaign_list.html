@@ -21,11 +21,12 @@
 {% if drafts %}
 <div class="table-wrap">
 <table class="list">
-  <thead><tr><th>Tên</th><th>Mẫu mail</th><th>Khoá học</th><th>Người tạo</th><th>Tạo lúc</th><th></th></tr></thead>
+  <thead><tr><th>Tên</th><th>Đang ở bước</th><th>Mẫu mail</th><th>Khoá học</th><th>Người tạo</th><th>Tạo lúc</th><th></th></tr></thead>
   <tbody>
   {% for d in drafts %}
     <tr>
       <td><a href="/campaigns/{{ d.id }}">{{ d.name }}</a></td>
+      <td>{{ d.wizard_step }}/7 – {{ ["", "Mẫu mail", "Khoá học", "Người nhận", "Ghép thông tin", "Kiểm tra"][d.wizard_step] if d.wizard_step < 6 else "Xem trước" }}</td>
       <td>{{ d.template_name or "" }}</td>
       <td>{{ d.course_snapshot.fields.course_fullname if d.course_snapshot else "(chưa chọn)" }}</td>
       <td>{{ d.created_by or "" }}</td>
@@ -62,7 +63,7 @@
   </tbody>
 </table>
 </div>
-<p class="muted">“Đã gửi” = Amazon SES đã nhận mail; mail tới địa chỉ không tồn tại sẽ chuyển sang “Địa chỉ hỏng” sau đó.</p>
+<p class="muted">“Đã gửi” = máy chủ gửi mail đã nhận và chuyển đi; mail tới địa chỉ không tồn tại sẽ chuyển sang “Địa chỉ hỏng” sau đó.</p>
 {% else %}
 <div class="card"><p>Chưa gửi đợt nào.{% if drafts %} Có {{ drafts | length }} đợt đang soạn ở tab <a href="/campaigns?tab=drafts">Nháp</a>.{% endif %}</p><a class="btn" href="/campaigns/new">Tạo đợt gửi</a></div>
 {% endif %}

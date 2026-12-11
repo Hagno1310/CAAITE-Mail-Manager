@@ -99,8 +99,8 @@
         <p class="muted">Cuối mail luôn có link “Huỷ nhận mail” (bắt buộc, hệ thống tự thêm).</p>
       </div>
       {% else %}
-      {{ ui.field("file", "Import file .html (thay toàn bộ nội dung bên dưới)", type="file", attrs={"accept": ".html,.htm,text/html"}) }}
-      <p class="vars muted" id="vars">Thông tin cá nhân hoá: {% for v in check.variables %}<code>{{ v }}</code>{% else %}(chưa có){% endfor %}</p>
+      {{ ui.field("file", "Tải file .html lên (thay toàn bộ nội dung bên dưới)", type="file", attrs={"accept": ".html,.htm,text/html"}) }}
+      <p class="vars muted" id="vars">Chỗ trống trong mail: {% for v in check.variables %}<code>{{ v }}</code>{% else %}(chưa có){% endfor %}</p>
       <div class="field"><label for="html">HTML</label><textarea id="html" name="html">{{ tpl.html }}</textarea></div>
       {% endif %}
       <button type="submit">Lưu mẫu mail</button>
@@ -130,7 +130,7 @@
     list(document.getElementById("errors"), data.errors, "");
     list(document.getElementById("warnings"), data.warnings, "⚠ ");
     const vars = document.getElementById("vars");
-    if (vars) vars.replaceChildren("Thông tin cá nhân hoá: ", ...(data.variables.length ? data.variables.map(v => { const c = document.createElement("code"); c.textContent = v; return c; }) : ["(chưa có)"]));
+    if (vars) vars.replaceChildren("Chỗ trống trong mail: ", ...(data.variables.length ? data.variables.map(v => { const c = document.createElement("code"); c.textContent = v; return c; }) : ["(chưa có)"]));
   }
   const schedule = () => { clearTimeout(timer); timer = setTimeout(refresh, 400); };
   form.addEventListener("input", schedule);

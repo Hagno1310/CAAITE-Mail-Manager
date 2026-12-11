@@ -49,7 +49,7 @@ def test_detail_filters_recipients_and_shows_smtp_error_verbatim(client, sent_ca
     page = client.get(f"/campaigns/{sent_campaign}?status=failed").text
     assert "554 Message rejected: blacklisted" in page
     assert "sv1@stu.ptit.edu.vn" in page and "sv2@stu.ptit.edu.vn" not in page
-    assert "Địa chỉ hỏng (bounce) (1)" in client.get(f"/campaigns/{sent_campaign}").text
+    assert "Địa chỉ hỏng (1)" in client.get(f"/campaigns/{sent_campaign}").text
 
 
 def test_detail_shows_the_mail_rebuilt_from_the_snapshot(client, sent_campaign):

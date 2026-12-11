@@ -40,7 +40,7 @@ def test_course_field_mapped_but_missing_from_new_course_sends_user_back_to_step
 @pytest.mark.parametrize("email", ["a..b@ptit.edu.vn", ".a@ptit.edu.vn", "a@-ptit.edu.vn", "a@ptit.edu.vn.", "a@ptit"])
 def test_malformed_emails_are_rejected(client, email):
     cid = mapped_draft(client, f"{email},A\n")
-    assert "0 hợp lệ · 1 sai định dạng" in client.get(f"/campaigns/{cid}").text
+    assert "Sẽ gửi 0 người · Đã loại 1: 1 sai định dạng" in client.get(f"/campaigns/{cid}").text
 
 
 def test_html_in_cells_is_escaped_on_step5(client):
@@ -54,15 +54,15 @@ def test_ten_thousand_rows_check_and_page_stay_fast(client):
     start = time.monotonic()
     cid = mapped_draft(client, lines)
     page = client.get(f"/campaigns/{cid}").text
-    assert "10000 hợp lệ" in page
+    assert "Sẽ gửi 10000 người" in page
     assert time.monotonic() - start < 20
 
 
 def test_variable_removed_from_template_no_longer_blocks_on_its_blank_cells(client):
     tid = new_template(client)
     cid = mapped_draft(client, "a@stu.ptit.edu.vn,\n", tid)
-    assert "1 thiếu dữ liệu" in client.get(f"/campaigns/{cid}").text
+    assert "1 dòng thiếu dữ liệu" in client.get(f"/campaigns/{cid}").text
     client.post(f"/templates/{tid}", data={"name": "Khai giảng", "subject": "Khoá {{ten_khoa}}",
                                            "html": '<a href="{{unsubscribe_url}}">Huỷ</a>'})
     page = client.get(f"/campaigns/{cid}").text
-    assert "1 hợp lệ" in page and "thiếu dữ liệu" not in page
+    assert "Sẽ gửi 1 người" in page and "thiếu dữ liệu" not in page

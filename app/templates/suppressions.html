@@ -3,9 +3,21 @@
 {% block title %}Không nhận mail nữa · MailTools{% endblock %}
 {% block content %}
 <h1>Không nhận mail nữa</h1>
-<p class="muted">Các địa chỉ dưới đây <strong>không bao giờ</strong> được gửi mail: người tự huỷ nhận, địa chỉ hỏng (mail bị trả về), người báo spam, hoặc do Trung tâm thêm tay. Bước 5 của mọi đợt gửi tự loại các địa chỉ này.</p>
+<p class="muted">Các địa chỉ dưới đây <strong>không bao giờ</strong> được gửi mail: người tự huỷ nhận, địa chỉ hỏng (mail bị trả về), người báo spam, hoặc do Trung tâm thêm tay. Mọi đợt gửi tự động bỏ qua các địa chỉ này.</p>
 {{ ui.alert(error, "warning", flash=True) }}
 {{ ui.alert(notice, "notice", flash=True) }}
+
+<details class="card"{% if error %} open{% endif %}>
+  <summary><strong>+ Thêm email vào danh sách</strong></summary>
+  <form method="post" action="/suppressions">
+    <div class="field">
+      <label for="emails">Email (mỗi dòng một địa chỉ, hoặc cách nhau bởi dấu phẩy)</label>
+      <textarea id="emails" name="emails" rows="4" required class="full" placeholder="sv.a@stu.ptit.edu.vn"></textarea>
+    </div>
+    {{ ui.field("detail", "Ghi chú (không bắt buộc)", hint="Ví dụ: SV gọi điện xin không nhận mail.", attrs={"class": "w-md"}) }}
+    <button type="submit">Thêm vào danh sách</button>
+  </form>
+</details>
 
 <form method="get" action="/suppressions" class="actions">
   <input type="search" name="q" value="{{ q }}" placeholder="Tìm theo email…" aria-label="Tìm theo email" class="w-md">
@@ -16,6 +28,7 @@
   <button type="submit" class="btn-secondary">Lọc</button>
 </form>
 
+{% set reason_badge = {"unsubscribe": "badge-scheduled", "bounce": "badge-cancelled", "complaint": "badge-paused", "manual": "badge-draft"} %}
 {% if rows %}
 <div class="table-wrap">
 <table class="list">
@@ -24,11 +37,11 @@
   {% for r in rows %}
     <tr>
       <td>{{ r.email }}</td>
-      <td>{{ labels.get(r.reason, r.reason) }}</td>
+      <td><span class="badge {{ reason_badge.get(r.reason, '') }}">{{ labels.get(r.reason, r.reason) }}</span></td>
       <td>{{ r.detail or "" }}</td>
       <td>{{ r.created_at | vn_datetime }}</td>
-      <td><form class="inline" method="post" action="/suppressions/delete" onsubmit='return confirm({{ ("Gỡ " ~ r.email ~ "? Địa chỉ này sẽ nhận mail ở các đợt gửi sau.") | tojson }})'>
-        <input type="hidden" name="email" value="{{ r.email }}"><button type="submit" class="btn-danger btn-sm">Gỡ</button></form></td>
+      <td><form class="inline" method="post" action="/suppressions/delete" onsubmit='return confirm({{ ("Gỡ " ~ r.email ~ " khỏi danh sách? Địa chỉ này sẽ nhận mail ở các đợt gửi sau.") | tojson }})'>
+        <input type="hidden" name="email" value="{{ r.email }}"><button type="submit" class="btn-danger btn-sm">Gỡ khỏi danh sách</button></form></td>
     </tr>
   {% endfor %}
   </tbody>
@@ -38,14 +51,4 @@
 {% else %}
 <div class="card"><p>{{ "Không tìm thấy địa chỉ nào." if q or reason else "Danh sách đang trống." }}</p></div>
 {% endif %}
-
-<h2>Thêm tay</h2>
-<form method="post" action="/suppressions" class="card">
-  <div class="field">
-    <label for="emails">Email (mỗi dòng một địa chỉ, hoặc cách nhau bởi dấu phẩy)</label>
-    <textarea id="emails" name="emails" rows="4" required class="full" placeholder="sv.a@stu.ptit.edu.vn"></textarea>
-  </div>
-  {{ ui.field("detail", "Ghi chú (không bắt buộc)", hint="Ví dụ: SV gọi điện xin không nhận mail.", attrs={"class": "w-md"}) }}
-  <button type="submit">Thêm vào danh sách</button>
-</form>
 {% endblock %}

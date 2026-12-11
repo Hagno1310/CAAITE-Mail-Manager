@@ -7,6 +7,7 @@ import base64
 import binascii
 import hashlib
 import hmac
+from email.utils import parseaddr
 
 from fastapi import APIRouter, Request
 from fastapi.templating import Jinja2Templates
@@ -64,7 +65,10 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         email = verify_token(token, request.app.state.settings.secret_key)
         if email is None:
             return templates.TemplateResponse(request, "unsubscribe.html", {"state": "invalid"}, status_code=400)
-        return templates.TemplateResponse(request, "unsubscribe.html", {"state": state, "email": email, "token": token},
+        settings = request.app.state.settings
+        contact = settings.mail_reply_to or parseaddr(settings.mail_from)[1]
+        return templates.TemplateResponse(request, "unsubscribe.html",
+                                          {"state": state, "email": email, "token": token, "contact": contact},
                                           status_code=status)
 
     @router.get("/{token}")

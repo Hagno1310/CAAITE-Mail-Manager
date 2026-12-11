@@ -34,7 +34,7 @@ def test_column_ho_va_ten_is_auto_mapped_to_ho_ten_and_email_column_preselected(
     assert "Bước 4: ghép thông tin vào mail" in page
     assert selected(page, "column:Họ và tên")
     assert selected(page, "Email")
-    assert "Hệ thống tự tạo link huỷ đăng ký" in page  # unsubscribe_url không chọn được
+    assert "Hệ thống tự tạo link huỷ nhận mail" in page  # unsubscribe_url không chọn được
 
 
 def test_saved_mapping_is_reused_by_next_campaign_of_same_template(client):

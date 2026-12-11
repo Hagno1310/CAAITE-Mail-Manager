@@ -34,23 +34,28 @@ class Report:
 
     @property
     def summary(self) -> str:
-        """Vd. "1987 hợp lệ · 8 trùng · 3 sai định dạng · 2 trong danh sách chặn · 5 ngoài domain PTIT · 4 thiếu dữ liệu"."""
-        parts = [
-            (len(self.duplicates), "trùng"), (len(self.invalid), "sai định dạng"),
-            (len(self.suppressed), "không nhận mail nữa"), (len(self.outside_domain), "ngoài domain PTIT"),
-            (len({row for row, _, _ in self.missing}), "thiếu dữ liệu"),
-        ]
-        return " · ".join([f"{len(self.valid)} hợp lệ"] + [f"{n} {label}" for n, label in parts if n])
+        """Tổng cộng khớp số dòng file, vd. "Sẽ gửi 1987 người (5 người ngoài PTIT — vẫn gửi) ·
+        Đã loại 13: 8 trùng, 3 sai định dạng, 2 không nhận mail nữa · 4 dòng thiếu dữ liệu"."""
+        text = f"Sẽ gửi {len(self.valid)} người"
+        if self.outside_domain:
+            text += f" ({len(self.outside_domain)} người ngoài PTIT — vẫn gửi)"
+        removed = [(len(self.duplicates), "trùng"), (len(self.invalid), "sai định dạng"),
+                   (len(self.suppressed), "không nhận mail nữa")]
+        if total := sum(n for n, _ in removed):
+            text += f" · Đã loại {total}: " + ", ".join(f"{n} {label}" for n, label in removed if n)
+        if missing := len({row for row, _, _ in self.missing}):
+            text += f" · {missing} dòng thiếu dữ liệu"
+        return text
 
-    def problem_lists(self) -> list[tuple[str, list[str]]]:
+    def problem_lists(self) -> list[tuple[str, list[str], str]]:
         """Các dòng bị loại / cảnh báo để hiện trên trang (thiếu dữ liệu hiện riêng vì chặn gửi)."""
         lists = [
-            ("Đã loại — email sai định dạng", [f"dòng {n}: {e}" for n, e in self.invalid]),
-            ("Đã loại — email trùng (giữ dòng đầu)", [f"dòng {n}: {e} (trùng dòng {first})" for n, e, first in self.duplicates]),
-            ("Đã loại — không nhận mail nữa", [f"dòng {n}: {e}" for n, e in self.suppressed]),
-            ("Cảnh báo — ngoài domain PTIT (vẫn gửi)", [f"dòng {n}: {e}" for n, e in self.outside_domain]),
+            ("Đã loại — email sai định dạng", [f"dòng {n}: {e}" for n, e in self.invalid], ""),
+            ("Đã loại — email trùng (giữ dòng đầu)", [f"dòng {n}: {e} (trùng dòng {first})" for n, e, first in self.duplicates], ""),
+            ("Đã loại — không nhận mail nữa", [f"dòng {n}: {e}" for n, e in self.suppressed], ""),
+            ("Lưu ý — ngoài PTIT (vẫn gửi)", [f"dòng {n}: {e}" for n, e in self.outside_domain], "warning"),
         ]
-        return [(title, lines) for title, lines in lists if lines]
+        return [item for item in lists if item[1]]
 
 
 def check_rows(rows, mapping: dict, suppressed: AbstractSet[str] = frozenset()) -> Report:

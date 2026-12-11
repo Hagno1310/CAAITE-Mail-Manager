@@ -38,7 +38,8 @@ def test_summary_and_error_lines_after_mapping(client):
                                  "CHAN@ptit.edu.vn,C\ng@gmail.com,G\nb@ptit.edu.vn,\n")
     page = client.get(f"/campaigns/{cid}").text
     assert "Bước 5: kiểm tra dữ liệu" in page
-    assert "2 hợp lệ · 1 trùng · 1 sai định dạng · 1 không nhận mail nữa · 1 ngoài domain PTIT · 1 thiếu dữ liệu" in page
+    assert ("Sẽ gửi 2 người (1 người ngoài PTIT — vẫn gửi) · Đã loại 3: 1 trùng, 1 sai định dạng, "
+            "1 không nhận mail nữa · 1 dòng thiếu dữ liệu") in page
     assert "dòng Excel số 7 — thiếu cột \"Họ và tên\"" in page
     assert "Chưa sang được bước 6" in page
 

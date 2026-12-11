@@ -60,8 +60,9 @@ def test_summary_counts_each_kind_and_rows_with_missing_data_once():
         ("g@gmail.com", "G"), ("", ""), ("m@ptit.edu.vn", ""),
     ), {**MAPPING, "variables": {**MAPPING["variables"], "ten": {"source": "column", "value": "Email"}}},
         suppressed={"s@ptit.edu.vn"})
-    assert report.summary == "2 hợp lệ · 1 trùng · 1 sai định dạng · 1 không nhận mail nữa · 1 ngoài domain PTIT · 2 thiếu dữ liệu"
-    assert checks.check_rows(rows(("a@ptit.edu.vn", "A")), MAPPING).summary == "1 hợp lệ"
+    assert report.summary == ("Sẽ gửi 2 người (1 người ngoài PTIT — vẫn gửi) · "
+                              "Đã loại 3: 1 trùng, 1 sai định dạng, 1 không nhận mail nữa · 2 dòng thiếu dữ liệu")
+    assert checks.check_rows(rows(("a@ptit.edu.vn", "A")), MAPPING).summary == "Sẽ gửi 1 người"
 
 
 def test_errors_csv_lists_problem_rows_in_order_and_defuses_formulas():
@@ -80,6 +81,6 @@ def test_errors_csv_lists_problem_rows_in_order_and_defuses_formulas():
 def test_problem_lists_for_display_skip_empty_kinds():
     report = checks.check_rows(rows(("x", "X"), ("g@gmail.com", "G")), MAPPING)
     assert report.problem_lists() == [
-        ("Đã loại — email sai định dạng", ["dòng 2: x"]),
-        ("Cảnh báo — ngoài domain PTIT (vẫn gửi)", ["dòng 3: g@gmail.com"]),
+        ("Đã loại — email sai định dạng", ["dòng 2: x"], ""),
+        ("Lưu ý — ngoài PTIT (vẫn gửi)", ["dòng 3: g@gmail.com"], "warning"),
     ]

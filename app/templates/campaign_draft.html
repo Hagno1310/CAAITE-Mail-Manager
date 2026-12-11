@@ -43,7 +43,7 @@
     <dt>Mẫu mail</dt><dd>{{ template.name }}{% if template.archived_at %} (đã lưu trữ){% endif %}</dd>
     {% if current > 2 and course %}<dt>Khoá học</dt><dd>{{ course.course_fullname }}{% if course.course_startdate %} · khai giảng {{ course.course_startdate }}{% endif %}<a href="{{ step_url }}2">Sửa</a></dd>{% endif %}
     {% if current > 3 and campaign.upload_name %}<dt>Người nhận</dt><dd>{{ campaign.upload_name }} · {{ row_count }} dòng<a href="{{ step_url }}3">Sửa</a></dd>{% endif %}
-    {% if current > 4 and campaign.mapping %}<dt>Ghép thông tin</dt><dd>Đủ {{ variables | length }} thông tin<a href="{{ step_url }}4">Sửa</a></dd>{% endif %}
+    {% if current > 4 and campaign.mapping %}<dt>Ghép thông tin</dt><dd>Đã ghép {{ variables | length }} chỗ trống<a href="{{ step_url }}4">Sửa</a></dd>{% endif %}
     {% if current > 5 and report %}<dt>Kiểm tra</dt><dd>{{ report.summary }}<a href="{{ step_url }}5">Xem</a></dd>{% endif %}
     {% if current > 6 and campaign.tested_at %}<dt>Gửi thử</dt><dd>{{ campaign.tested_at | vn_datetime }}<a href="{{ step_url }}6">Gửi lại</a></dd>{% endif %}
   </dl>
@@ -204,7 +204,7 @@
           <td><input name="fixed:{{ var }}" value="{{ m.value if m.source == 'fixed' }}" placeholder="chỉ dùng khi chọn Nhập tay" aria-label="Nội dung nhập tay cho {{ var | label }}"></td>
         </tr>
       {% endfor %}
-        <tr><td><strong>Link huỷ nhận mail</strong><br><code class="faint">{{ "{{unsubscribe_url}}" }}</code></td><td colspan="2" class="muted">Hệ thống tự tạo link huỷ đăng ký cho từng người</td></tr>
+        <tr><td><strong>Link huỷ nhận mail</strong><br><code class="faint">{{ "{{unsubscribe_url}}" }}</code></td><td colspan="2" class="muted">Hệ thống tự tạo link huỷ nhận mail cho từng người</td></tr>
       </tbody>
     </table></div>
   </details>
@@ -230,9 +230,9 @@
 <h2>Bước 5: kiểm tra dữ liệu <a class="help" href="/#buoc-5" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 5">?</a></h2>
 <p><strong>{{ report.summary }}</strong></p>
 {% if out_of_date %}{{ ui.alert('Kết quả kiểm tra đã thay đổi (có người vừa huỷ nhận mail hoặc vừa được gửi mail) — bấm "Kiểm tra lại danh sách" để cập nhật.', "warning") }}{% endif %}
-{% macro problem_list(title, lines) %}
+{% macro problem_list(title, lines, kind) %}
   {% if lines %}
-  <details class="card"{% if lines|length <= shown %} open{% endif %}><summary>{{ title }} ({{ lines|length }})</summary>
+  <details class="card {{ kind }}"{% if lines|length <= shown %} open{% endif %}><summary>{{ title }} ({{ lines|length }})</summary>
     <ul>{% for line in lines[:shown] %}<li>{{ line }}</li>{% endfor %}</ul>
     {% if lines|length > shown %}<p class="muted">… và {{ lines|length - shown }} dòng nữa — xem trong file CSV.</p>{% endif %}
   </details>
@@ -240,7 +240,7 @@
 {% endmacro %}
 {% if report.blocked %}
 <div class="error" role="alert">
-  <strong>Chưa sang được bước 6:</strong> bổ sung dữ liệu các dòng dưới đây trong Excel rồi tải lên lại ở bước 3.
+  <strong>Chưa sang được bước 6:</strong> bổ sung dữ liệu các dòng dưới đây trong file Excel rồi <a href="{{ step_url }}3">tải lên lại ở bước 3</a>.
   <ul>{% for row, col, _ in report.missing[:shown] %}<li>dòng Excel số {{ row }} — thiếu cột "{{ col }}"</li>{% endfor %}</ul>
   {% if report.missing|length > shown %}<p>… và {{ report.missing|length - shown }} ô trống nữa.</p>{% endif %}
 </div>
@@ -248,7 +248,7 @@
 {% if report.blocked or report.invalid or report.duplicates or report.suppressed %}
 <div class="actions"><a class="btn btn-secondary btn-sm" href="/campaigns/{{ campaign.id }}/errors.csv">Tải CSV danh sách lỗi</a></div>
 {% endif %}
-{% for title, lines in report.problem_lists() %}{{ problem_list(title, lines) }}{% endfor %}
+{% for title, lines, kind in report.problem_lists() %}{{ problem_list(title, lines, kind) }}{% endfor %}
 <form method="post" action="/campaigns/{{ campaign.id }}/check" class="card">
   {% if already_sent %}
   <div class="warning"><strong>Cảnh báo:</strong>
@@ -307,13 +307,28 @@
 <h2 id="launch">Bước 7: xác nhận gửi <a class="help" href="/#buoc-7" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 7">?</a></h2>
 <form method="post" action="/campaigns/{{ campaign.id }}/launch" class="card">
   <p>Mail có tiêu đề “<strong>{{ p.mail.subject if p.mail else template.subject }}</strong>” sẽ gửi tới <strong>{{ p.total }} người</strong>.</p>
-  {{ ui.field("reply_to", "Email nhận phản hồi", campaign.reply_to or settings.mail_reply_to, type="email", hint="Người nhận bấm Trả lời sẽ gửi về địa chỉ này.", attrs={"class": "w-md"}) }}
+  {{ ui.field("reply_to", "Email nhận phản hồi", campaign.reply_to or settings.mail_reply_to, type="email",
+               hint="Người nhận bấm Trả lời sẽ gửi về địa chỉ này. Để trống thì người nhận không trả lời được.",
+               attrs={"class": "w-md", "placeholder": "vd. tuyensinh@ptitai.org"}) }}
   {{ ui.field("send_at", "Hẹn giờ gửi (giờ Việt Nam)", type="datetime-local", hint="Để trống để gửi ngay.") }}
+  <p class="muted" id="send-at-echo" aria-live="polite"></p>
   <div class="field"><label for="confirm-count">Gõ <strong>{{ p.total }}</strong> (số người nhận) để xác nhận</label>
   <input id="confirm-count" name="confirm_count" inputmode="numeric" autocomplete="off" required size="8"></div>
   {% if settings.is_dev %}<p class="muted">Chế độ dev: chỉ {{ settings.dev_max_per_campaign }} mail đầu được gửi, tất cả về {{ settings.dev_mail_redirect }}; còn lại đánh dấu bỏ qua.</p>{% endif %}
-  <button type="submit">Gửi ngay / Hẹn giờ</button>
+  <button type="submit" id="launch-button">Gửi ngay cho {{ p.total }} người</button>
 </form>
+<script>
+  // Nút nói rõ việc sẽ xảy ra; giờ hẹn hiện lại theo kiểu Việt Nam (ô chọn giờ theo ngôn ngữ trình duyệt).
+  const sendAt = document.getElementById("send-at"), launchBtn = document.getElementById("launch-button");
+  const echo = document.getElementById("send-at-echo");
+  sendAt.addEventListener("input", () => {
+    if (!sendAt.value) { launchBtn.textContent = "Gửi ngay cho {{ p.total }} người"; echo.textContent = ""; return; }
+    const [d, t] = sendAt.value.split("T"), [y, m, dd] = d.split("-");
+    const when = `${t} ngày ${dd}/${m}/${y}`;
+    launchBtn.textContent = `Hẹn gửi lúc ${when}`;
+    echo.textContent = `Sẽ tự gửi lúc ${when} (giờ Việt Nam).`;
+  });
+</script>
 {{ wizard_nav() }}
 </section>
 {% endif %}
