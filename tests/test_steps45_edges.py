@@ -1,0 +1,62 @@
+"""Edge case bước 4–5: dữ liệu đổi giữa chừng, input xấu, file lớn (vòng kiểm tra sau #9, #10)."""
+
+import time
+
+import pytest
+
+from tests.recipient_files import csv_bytes
+from tests.test_checks_route import MAP_FORM, client, mapped_draft, sql  # noqa: F401 — fixture client
+from tests.test_mail_templates import GOOD
+from tests.test_campaigns import new_template
+
+
+def test_template_gets_new_variable_after_mapping_sends_user_back_to_step4(client):
+    tid = new_template(client)
+    cid = mapped_draft(client, "a@stu.ptit.edu.vn,An\n", tid)
+    r = client.post(f"/templates/{tid}", data={"name": "Khai giảng", "subject": "Khoá {{ten_khoa}}",
+                                               "html": GOOD + "<p>{{lop}}</p>"})
+    assert r.status_code == 303
+    page = client.get(f"/campaigns/{cid}").text
+    assert "Biến lop chưa chọn nguồn" in page
+    assert "Bước 5: kiểm tra dữ liệu" not in page
+    assert client.get(f"/campaigns/{cid}/errors.csv").status_code == 409
+
+
+def test_course_field_mapped_but_missing_from_new_course_sends_user_back_to_step4(client):
+    cid = mapped_draft(client, "a@stu.ptit.edu.vn,An\n")
+    sql(client, "UPDATE campaigns SET mapping = jsonb_set(mapping, '{variables,ten_khoa}', "
+                "'{\"source\": \"course\", \"value\": \"course_cf_khong_co\"}') WHERE id = :c", c=cid)
+    page = client.get(f"/campaigns/{cid}").text
+    assert "Biến ten_khoa chưa chọn nguồn" in page
+    assert "Bước 5: kiểm tra dữ liệu" not in page
+
+
+@pytest.mark.parametrize("email", ["a..b@ptit.edu.vn", ".a@ptit.edu.vn", "a@-ptit.edu.vn", "a@ptit.edu.vn.", "a@ptit"])
+def test_malformed_emails_are_rejected(client, email):
+    cid = mapped_draft(client, f"{email},A\n")
+    assert "0 hợp lệ · 1 sai định dạng" in client.get(f"/campaigns/{cid}").text
+
+
+def test_html_in_cells_is_escaped_on_step5(client):
+    cid = mapped_draft(client, "<script>x</script>@ptit.edu.vn,A\n")
+    page = client.get(f"/campaigns/{cid}").text
+    assert "<script>x</script>" not in page and "&lt;script&gt;x&lt;/script&gt;" in page
+
+
+def test_ten_thousand_rows_check_and_page_stay_fast(client):
+    lines = "".join(f"sv{i}@stu.ptit.edu.vn,Sinh viên {i}\n" for i in range(10_000))
+    start = time.monotonic()
+    cid = mapped_draft(client, lines)
+    page = client.get(f"/campaigns/{cid}").text
+    assert "10000 hợp lệ" in page
+    assert time.monotonic() - start < 20
+
+
+def test_variable_removed_from_template_no_longer_blocks_on_its_blank_cells(client):
+    tid = new_template(client)
+    cid = mapped_draft(client, "a@stu.ptit.edu.vn,\n", tid)
+    assert "1 thiếu dữ liệu" in client.get(f"/campaigns/{cid}").text
+    client.post(f"/templates/{tid}", data={"name": "Khai giảng", "subject": "Khoá {{ten_khoa}}",
+                                           "html": '<a href="{{unsubscribe_url}}">Huỷ</a>'})
+    page = client.get(f"/campaigns/{cid}").text
+    assert "1 hợp lệ" in page and "thiếu dữ liệu" not in page

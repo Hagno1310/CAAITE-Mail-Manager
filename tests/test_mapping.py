@@ -96,3 +96,14 @@ def test_saved_column_is_remembered_by_name_even_if_spelled_differently():
     result = mapping.suggest(["ten"], COLUMNS, COURSE_FIELDS, saved)
     assert result["email_column"] == "Email"
     assert result["variables"]["ten"] == {"source": "column", "value": "Họ và tên"}
+
+
+def test_gaps_lists_what_a_saved_mapping_no_longer_covers():
+    saved = {"email_column": "Email", "variables": {
+        "ho_ten": {"source": "column", "value": "Họ và tên"},
+        "ten_khoa": {"source": "course", "value": "course_cf_cu"},
+    }}
+    assert mapping.gaps(saved, ["ho_ten"], COLUMNS, COURSE_FIELDS) == []
+    assert mapping.gaps(saved, ["ho_ten", "ten_khoa", "lop"], ["Họ và tên"], COURSE_FIELDS) == [
+        "Chưa chọn cột email người nhận", "Biến ten_khoa chưa chọn nguồn", "Biến lop chưa chọn nguồn",
+    ]

@@ -74,6 +74,10 @@ def check_recipients(conn, campaign: dict, mapping_: dict) -> tuple[checks.Repor
     emails = {d.get(mapping_["email_column"], "").strip().lower() for _, d in data}
     sup = suppressions_table
     suppressed = set(conn.execute(select(sup.c.email).where(sup.c.email.in_(emails))).scalars())
+    tpl = mail_templates_table
+    subject, html = conn.execute(select(tpl.c.subject, tpl.c.html).where(tpl.c.id == campaign["template_id"])).one()
+    current = render.find_variables(subject, html)  # biến đã bỏ khỏi mẫu mail không còn bắt buộc có dữ liệu
+    mapping_ = {**mapping_, "variables": {v: m for v, m in mapping_["variables"].items() if v in current}}
     report = checks.check_rows(data, mapping_, suppressed)
     already: dict[int, set[str]] = {}
     if campaign["course_id"] is not None and report.valid:
@@ -120,6 +124,13 @@ def save_recipients(conn, campaign_id: int, skip_sent: bool | None = None) -> No
         ])
 
 
+def mapping_gaps(engine: Engine, campaign: dict) -> list[str]:
+    """Bảng map đã lưu còn dùng được với mẫu mail, file và khoá học hiện tại không (rỗng = dùng được)."""
+    if not campaign["mapping"]:
+        return ["Chưa map biến"]
+    return mapping.gaps(campaign["mapping"], *mapping_inputs(get_template(engine, campaign["template_id"]), campaign))
+
+
 def build_router(templates: Jinja2Templates) -> APIRouter:
     router = APIRouter(prefix="/campaigns")
     table = campaigns_table
@@ -144,14 +155,19 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             if pending is not None:
                 sheet_choice = {"token": choice["token"], "filename": pending.filename, "sheets": pending.sheets}
                 step = 3
-        variables, course_fields = [], []
+        variables, columns, course_fields = [], [], []
         if campaign["wizard_step"] >= 4:
             variables, columns, course_fields = mapping_inputs(template, campaign)
             if mapping_form is None:  # đợt gửi đã map thì dùng lại, chưa thì lấy bảng map lần trước của mẫu mail
                 mapping_form = mapping.suggest(variables, columns, course_fields,
                                                campaign["mapping"] or template["last_mapping"])
         report, already_sent, skip_sent, out_of_date = None, [], False, False
-        if campaign["wizard_step"] >= 5 and campaign["mapping"]:
+        gaps = mapping.gaps(campaign["mapping"], variables, columns, course_fields) \
+            if campaign["wizard_step"] >= 5 and campaign["mapping"] else []
+        if gaps:  # mẫu mail / khoá học / file đổi sau khi map → về bước 4, ẩn bước 5
+            error = error or "Mẫu mail, khoá học hoặc file người nhận đã đổi — map lại biến: " + "; ".join(gaps)
+            step = min(step, 4)
+        elif campaign["wizard_step"] >= 5 and campaign["mapping"]:
             with engine.connect() as c:
                 report, already = check_recipients(c, campaign, campaign["mapping"])
                 stored = stored_statuses(c, campaign["id"])
@@ -361,7 +377,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
     def recheck(request: Request, campaign_id: int, skip_sent: Annotated[str, Form()] = ""):
         """Kiểm tra lại (danh sách chặn có thể đã đổi) + checkbox "Bỏ qua những người này"."""
         campaign = draft_or_409(request, campaign_id)
-        if campaign["wizard_step"] >= 5 and campaign["mapping"]:
+        if campaign["wizard_step"] >= 5 and not mapping_gaps(request.app.state.engine, campaign):
             with request.app.state.engine.begin() as c:
                 update_draft(request, campaign_id, conn=c, wizard_step=table.c.wizard_step)  # khoá: vẫn là nháp
                 save_recipients(c, campaign_id, bool(skip_sent))
@@ -370,8 +386,8 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
     @router.get("/{campaign_id:int}/errors.csv")
     def errors_csv(request: Request, campaign_id: int):
         campaign = get_campaign(request.app.state.engine, campaign_id)
-        if not campaign["mapping"]:
-            raise HTTPException(404, "Đợt gửi chưa map biến")
+        if gaps := mapping_gaps(request.app.state.engine, campaign):
+            raise HTTPException(409, "Bảng map cần làm lại ở bước 4: " + "; ".join(gaps))
         with request.app.state.engine.connect() as c:
             report, _ = check_recipients(c, campaign, campaign["mapping"])
         return Response(checks.errors_csv(report), media_type="text/csv; charset=utf-8",

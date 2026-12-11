@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 PTIT_DOMAINS = {"stu.ptit.edu.vn", "ptit.edu.vn"}
 # ponytail: chỉ nhận email ASCII (SES không gửi được địa chỉ có dấu); đủ cho mail sinh viên/giảng viên.
-EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")
+EMAIL = re.compile(r"[A-Za-z0-9_%+'-]+(\.[A-Za-z0-9_%+'-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}")
 
 
 class Recipient(NamedTuple):

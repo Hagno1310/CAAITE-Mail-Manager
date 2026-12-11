@@ -74,3 +74,14 @@ def from_form(form, variables, columns: list[str], course_fields) -> tuple[dict,
             continue
         result[var] = entry
     return {"email_column": email, "variables": result}, errors
+
+
+def gaps(saved: dict, variables, columns: list[str], course_fields) -> list[str]:
+    """Bảng map đã lưu so với mẫu mail / file / khoá học hiện tại: lỗi cần map lại (rỗng = dùng được).
+
+    Mẫu mail thêm biến, khoá học khác thiếu trường, … đều đưa người dùng về bước 4.
+    """
+    errors = [] if saved.get("email_column") in columns else ["Chưa chọn cột email người nhận"]
+    entries = saved.get("variables") or {}
+    return errors + [f"Biến {var} chưa chọn nguồn" for var in variables
+                     if not _still_valid(entries.get(var) or {}, columns, course_fields)]
