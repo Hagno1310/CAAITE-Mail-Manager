@@ -80,6 +80,10 @@ Lấy thông tin cho endpoint gửi thông thường:
 1. SES → *Configuration sets → Create*: tên `mailtools` (trùng `SES_CONFIGURATION_SET`).
 2. Trong configuration set → *Event destinations → Add*: chọn sự kiện **Bounce**, **Complaint**; destination **Amazon SNS**, tạo topic `mailtools-ses-events`.
 3. SNS → topic `mailtools-ses-events` → *Create subscription*: protocol **HTTPS**, endpoint `https://<subdomain-prod>/webhooks/ses`. Tool tự xác nhận subscription.
+4. Kiểm tra: log app có dòng `Đã xác nhận đăng ký SNS`, và trên SNS subscription chuyển sang *Confirmed*.
+5. Thử bounce: gửi thử tới `bounce@simulator.amazonses.com` (chỉ ở prod, vì dev chuyển hết mail về `DEV_MAIL_REDIRECT`) → địa chỉ này xuất hiện ở trang **Không nhận mail** với lý do "Địa chỉ hỏng". Thử báo spam: `complaint@simulator.amazonses.com`.
+
+Cách app xử lý (`app/ses_webhook.py`): mọi request phải có chữ ký SNS hợp lệ, chứng chỉ tải từ `https://sns.<region>.amazonaws.com/…`, sai thì trả 403. Bounce **Permanent** → lý do `bounce`; **Complaint** → `complaint`; bounce **Transient** (hộp thư đầy, lỗi tạm) bỏ qua. Mail có header `X-MailTools-Campaign` thì người nhận tương ứng chuyển `sent` → `bounced` / `complained` trên trang theo dõi đợt gửi.
 
 ## 5. DNS cho `ptitai.org` (trước khi bật prod)
 

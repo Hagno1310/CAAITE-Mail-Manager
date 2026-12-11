@@ -9,6 +9,10 @@ cp .env.example .env      # rồi điền theo docs/SETUP.md
 docker compose up --build # migration tự chạy, app ở http://localhost:8000
 ```
 
+## Bounce / báo spam tự vào danh sách chặn
+
+Cần SES Configuration set `mailtools` gửi sự kiện Bounce, Complaint tới một SNS topic, và subscription HTTPS trỏ về `{APP_BASE_URL}/webhooks/ses` (app tự xác nhận). Các bước: [docs/SETUP.md](docs/SETUP.md) mục 4.
+
 ## Test
 
 ```bash
