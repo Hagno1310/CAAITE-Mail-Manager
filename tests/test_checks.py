@@ -60,7 +60,7 @@ def test_summary_counts_each_kind_and_rows_with_missing_data_once():
         ("g@gmail.com", "G"), ("", ""), ("m@ptit.edu.vn", ""),
     ), {**MAPPING, "variables": {**MAPPING["variables"], "ten": {"source": "column", "value": "Email"}}},
         suppressed={"s@ptit.edu.vn"})
-    assert report.summary == "2 hợp lệ · 1 trùng · 1 sai định dạng · 1 trong danh sách chặn · 1 ngoài domain PTIT · 2 thiếu dữ liệu"
+    assert report.summary == "2 hợp lệ · 1 trùng · 1 sai định dạng · 1 không nhận mail nữa · 1 ngoài domain PTIT · 2 thiếu dữ liệu"
     assert checks.check_rows(rows(("a@ptit.edu.vn", "A")), MAPPING).summary == "1 hợp lệ"
 
 

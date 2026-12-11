@@ -23,7 +23,7 @@ def test_template_gets_new_variable_after_mapping_sends_user_back_to_step4(clien
                                                "html": GOOD + "<p>{{lop}}</p>"})
     assert r.status_code == 303
     page = client.get(f"/campaigns/{cid}").text
-    assert "Biến lop chưa chọn nguồn" in page
+    assert "“Lớp” chưa chọn lấy từ đâu" in page
     assert "Bước 5: kiểm tra dữ liệu" not in page
     assert client.get(f"/campaigns/{cid}/errors.csv").status_code == 409
 
@@ -33,7 +33,7 @@ def test_course_field_mapped_but_missing_from_new_course_sends_user_back_to_step
     sql(client, "UPDATE campaigns SET mapping = jsonb_set(mapping, '{variables,ten_khoa}', "
                 "'{\"source\": \"course\", \"value\": \"course_cf_khong_co\"}') WHERE id = :c", c=cid)
     page = client.get(f"/campaigns/{cid}").text
-    assert "Biến ten_khoa chưa chọn nguồn" in page
+    assert "“Tên khoá học” chưa chọn lấy từ đâu" in page
     assert "Bước 5: kiểm tra dữ liệu" not in page
 
 

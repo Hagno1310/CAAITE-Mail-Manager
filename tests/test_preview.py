@@ -73,7 +73,7 @@ def test_blank_course_field_cannot_be_mapped_and_sends_user_back_to_step4(client
     sql(client, "UPDATE campaigns SET course_snapshot = jsonb_set(course_snapshot, '{fields,course_fullname}', '\"\"') "
                 "WHERE id = :c", c=cid)  # như khi lấy lại dữ liệu từ Moodle mà trường đã bị xoá trống
     page = client.get(f"/campaigns/{cid}").text
-    assert "Biến ten_khoa chưa chọn nguồn" in page
+    assert "“Tên khoá học” chưa chọn lấy từ đâu" in page
     assert "Bước 6: xem trước" not in page
     assert 'value="course:course_fullname"' not in page  # không cho chọn trường trống
 

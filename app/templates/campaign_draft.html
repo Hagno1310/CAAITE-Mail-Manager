@@ -25,7 +25,7 @@
 {% set current = 6 if mail_preview else step %}
 {% set reached = 6 if mail_preview else campaign.wizard_step %}
 <ol class="stepper" aria-label="Các bước">
-  {% for n, label in [(1, "Mẫu mail"), (2, "Khoá học"), (3, "Người nhận"), (4, "Map biến"), (5, "Kiểm tra"), (6, "Xem trước & gửi")] %}
+  {% for n, label in [(1, "Mẫu mail"), (2, "Khoá học"), (3, "Người nhận"), (4, "Ghép thông tin"), (5, "Kiểm tra"), (6, "Xem trước & gửi")] %}
   <li class="{{ 'done' if n < reached and n != current }}"{% if n == current %} aria-current="step"{% endif %}>
     {%- if 2 <= n <= 4 and n <= reached and n != current %}<a href="/campaigns/{{ campaign.id }}?step={{ n }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}
   </li>
@@ -105,13 +105,13 @@
 <h2>Bước 3: danh sách người nhận</h2>
 {% if sheet_choice %}
 <div class="card">
-  File <strong>{{ sheet_choice.filename }}</strong> có nhiều sheet — chọn sheet chứa danh sách người nhận:
+  File <strong>{{ sheet_choice.filename }}</strong> có nhiều trang tính (sheet) — chọn trang chứa danh sách người nhận:
   <form method="post" action="/campaigns/{{ campaign.id }}/upload/sheet">
     <input type="hidden" name="token" value="{{ sheet_choice.token }}">
     {% for name, count in sheet_choice.sheets %}
       <label class="choice"><input type="radio" name="sheet" value="{{ name }}" required> {{ name }} — {{ "hơn " ~ limits.rows if count > 10000 else count }} dòng</label>
     {% endfor %}
-    <p><button type="submit">Dùng sheet này</button> <span class="muted">(hết hạn sau {{ limits.pending }})</span></p>
+    <p><button type="submit">Dùng trang tính này</button> <span class="muted">(hết hạn sau {{ limits.pending }})</span></p>
   </form>
 </div>
 {% endif %}
@@ -134,53 +134,54 @@
 </div>
 {% endif %}
 <form method="post" action="/campaigns/{{ campaign.id }}/upload" enctype="multipart/form-data" class="field">
-  <label for="file">{{ "Upload lại (thay toàn bộ danh sách cũ)" if campaign.upload_name else "Upload file người nhận" }}</label>
+  <label for="file">{{ "Tải lên file khác (thay toàn bộ danh sách cũ)" if campaign.upload_name else "Tải lên file Excel danh sách người nhận" }}</label>
   <div class="actions tight">
     <input type="file" id="file" name="file" accept=".xlsx,.csv" required>
     <button type="submit" class="{{ 'btn-secondary' if campaign.upload_name }}">Tải lên</button>
   </div>
-  <span class="hint">.xlsx hoặc .csv UTF-8, dòng 1 là tên cột, tối đa {{ limits.rows }} dòng, {{ limits.size }}. File chỉ được đọc trong bộ nhớ, không lưu file gốc.</span>
+  <span class="hint">File Excel (.xlsx) hoặc CSV. Dòng đầu tiên là tên cột (ví dụ: Email, Họ và tên). Tối đa {{ limits.rows }} người, {{ limits.size }}. File không được lưu lại trên máy chủ.</span>
 </form>
 </section>
 {% endif %}
 
 {% if step >= 4 and campaign.upload_name %}
 <section class="step{{ ' current' if current == 4 }}" id="step-4">
-<h2>Bước 4: map biến</h2>
+<h2>Bước 4: ghép thông tin vào mail</h2>
+<p class="muted">Mỗi chỗ trống trong mail lấy nội dung từ đâu: một cột trong file Excel, thông tin khoá học, hoặc tự nhập.</p>
 <form method="post" action="/campaigns/{{ campaign.id }}/mapping">
   <div class="field">
-    <label for="email_column">Cột email người nhận (bắt buộc)</label>
+    <label for="email_column">Cột chứa email người nhận (bắt buộc)</label>
     <select id="email_column" name="email_column" required>
       <option value="">— chọn cột —</option>
       {% for col in campaign.upload_columns %}<option value="{{ col }}" {{ "selected" if col == mapping.email_column }}>{{ col }}</option>{% endfor %}
     </select>
   </div>
   <div class="table-wrap"><table class="list">
-    <thead><tr><th>Biến</th><th>Lấy giá trị từ</th><th>Giá trị cố định</th></tr></thead>
+    <thead><tr><th>Chỗ trống trong mail</th><th>Lấy nội dung từ</th><th>Nội dung nhập tay</th></tr></thead>
     <tbody>
     {% for var in variables %}
       {% set m = mapping.variables.get(var) or {} %}
       {% set chosen = "fixed" if m.source == "fixed" else (m.source ~ ":" ~ m.value if m.source else "") %}
       <tr>
-        <td><code>{{ "{{" ~ var ~ "}}" }}</code></td>
-        <td><select name="var:{{ var }}" required aria-label="Nguồn của biến {{ var }}">
-          <option value="">— chọn nguồn —</option>
-          <optgroup label="Cột Excel">
+        <td><strong>{{ var | label }}</strong><br><code class="faint">{{ "{{" ~ var ~ "}}" }}</code></td>
+        <td><select name="var:{{ var }}" required aria-label="{{ var | label }} lấy nội dung từ đâu">
+          <option value="">— chọn —</option>
+          <optgroup label="Cột trong file Excel">
             {% for col in campaign.upload_columns %}<option value="column:{{ col }}" {{ "selected" if chosen == "column:" ~ col }}>{{ col }}</option>{% endfor %}
           </optgroup>
-          {% if course_fields %}<optgroup label="Trường khoá học">
-            {% for f in course_fields %}<option value="course:{{ f }}" {{ "selected" if chosen == "course:" ~ f }}>{{ f }}</option>{% endfor %}
+          {% if course_fields %}<optgroup label="Thông tin khoá học (Moodle)">
+            {% for f in course_fields %}<option value="course:{{ f }}" {{ "selected" if chosen == "course:" ~ f }}>{{ f | label }}</option>{% endfor %}
           </optgroup>{% endif %}
-          <option value="fixed" {{ "selected" if chosen == "fixed" }}>Giá trị cố định…</option>
+          <option value="fixed" {{ "selected" if chosen == "fixed" }}>Nhập tay (giống nhau cho mọi người)…</option>
         </select></td>
-        <td><input name="fixed:{{ var }}" value="{{ m.value if m.source == 'fixed' }}" placeholder="khi chọn giá trị cố định" aria-label="Giá trị cố định cho {{ var }}"></td>
+        <td><input name="fixed:{{ var }}" value="{{ m.value if m.source == 'fixed' }}" placeholder="chỉ dùng khi chọn Nhập tay" aria-label="Nội dung nhập tay cho {{ var | label }}"></td>
       </tr>
     {% endfor %}
-      <tr><td><code>{{ "{{unsubscribe_url}}" }}</code></td><td colspan="2" class="muted">Hệ thống tự tạo link huỷ đăng ký cho từng người</td></tr>
+      <tr><td><strong>Link huỷ nhận mail</strong><br><code class="faint">{{ "{{unsubscribe_url}}" }}</code></td><td colspan="2" class="muted">Hệ thống tự tạo link huỷ đăng ký cho từng người</td></tr>
     </tbody>
   </table></div>
-  <div class="actions"><button type="submit">Lưu bảng map</button>
-  {% if report %}<span class="muted">Đã lưu — bảng map cũng được nhớ cho lần sau dùng mẫu mail này.</span>{% endif %}</div>
+  <div class="actions"><button type="submit">Lưu cách ghép</button>
+  {% if report %}<span class="muted">Đã lưu — lần sau dùng mẫu mail này sẽ tự ghép như vậy.</span>{% endif %}</div>
 </form>
 </section>
 {% endif %}
@@ -190,7 +191,7 @@
 <section class="step{{ ' current' if current == 5 }}" id="step-5">
 <h2>Bước 5: kiểm tra dữ liệu</h2>
 <p><strong>{{ report.summary }}</strong></p>
-{% if out_of_date %}{{ ui.alert('Kết quả kiểm tra đã thay đổi (danh sách chặn hoặc lịch sử gửi vừa đổi) — bấm "Kiểm tra lại" để cập nhật danh sách người nhận.', "warning") }}{% endif %}
+{% if out_of_date %}{{ ui.alert('Kết quả kiểm tra đã thay đổi (có người vừa huỷ nhận mail hoặc vừa được gửi mail) — bấm "Kiểm tra lại danh sách" để cập nhật.', "warning") }}{% endif %}
 {% macro problem_list(title, lines) %}
   {% if lines %}
   <details class="card"{% if lines|length <= shown %} open{% endif %}><summary>{{ title }} ({{ lines|length }})</summary>
@@ -216,8 +217,8 @@
   {% for cid, n in already_sent %}{{ n }} người đã được gửi mail về khoá này trong đợt #{{ cid }}{{ "; " if not loop.last }}{% endfor %}.</div>
   <label class="choice"><input type="checkbox" name="skip_sent" value="1" {{ "checked" if skip_sent }}> Bỏ qua những người này</label>
   {% endif %}
-  <div class="actions tight"><button type="submit" class="btn-secondary">{{ "Lưu & kiểm tra lại" if already_sent else "Kiểm tra lại" }}</button>
-  <span class="muted">Chạy lại khi danh sách chặn thay đổi.</span></div>
+  <div class="actions tight"><button type="submit" class="btn-secondary">{{ "Lưu & kiểm tra lại danh sách" if already_sent else "Kiểm tra lại danh sách" }}</button>
+  <span class="muted">Bấm khi có người vừa huỷ nhận mail.</span></div>
 </form>
 </section>
 {% endif %}
@@ -256,7 +257,7 @@
 {% if campaign.tested_at and not test_stale %}
 <form method="post" action="/campaigns/{{ campaign.id }}/launch" class="card" id="launch">
   <h3>Xác nhận gửi</h3>
-  {{ ui.field("reply_to", "Reply-To", campaign.reply_to or settings.mail_reply_to, type="email", attrs={"class": "w-md"}) }}
+  {{ ui.field("reply_to", "Email nhận phản hồi", campaign.reply_to or settings.mail_reply_to, type="email", hint="Người nhận bấm Trả lời sẽ gửi về địa chỉ này.", attrs={"class": "w-md"}) }}
   <div class="field"><label for="confirm-count">Gõ <strong>{{ p.total }}</strong> (số người nhận) để xác nhận</label>
   <input id="confirm-count" name="confirm_count" inputmode="numeric" autocomplete="off" required size="8"></div>
   {{ ui.field("send_at", "Hẹn giờ gửi (giờ Việt Nam)", type="datetime-local", hint="Để trống để gửi ngay.") }}

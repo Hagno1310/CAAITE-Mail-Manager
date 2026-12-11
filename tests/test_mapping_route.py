@@ -31,7 +31,7 @@ def selected(page: str, value: str) -> bool:
 
 def test_column_ho_va_ten_is_auto_mapped_to_ho_ten_and_email_column_preselected(client):
     page = client.get(f"/campaigns/{draft_with_upload(client, new_template(client))}").text
-    assert "Bước 4: map biến" in page
+    assert "Bước 4: ghép thông tin vào mail" in page
     assert selected(page, "column:Họ và tên")
     assert selected(page, "Email")
     assert "Hệ thống tự tạo link huỷ đăng ký" in page  # unsubscribe_url không chọn được
@@ -58,3 +58,14 @@ def test_missing_email_column_is_refused(client):
     assert r.status_code == 400
     assert "Chưa chọn cột email người nhận" in r.text
     assert selected(r.text, "course:course_fullname")  # giữ lựa chọn đã nhập
+
+
+def test_draft_page_speaks_plain_language(client):
+    """#22: người dùng non-tech không gặp tên kỹ thuật trên màn hình."""
+    import re
+
+    page = client.get(f"/campaigns/{draft_with_upload(client, new_template(client))}").text
+    visible = re.sub(r"<[^>]+>", " ", re.sub(r"<(script|style)\b.*?</\1>", " ", page, flags=re.S))
+    assert "course_" not in visible
+    assert "map biến" not in visible.lower() and "bảng map" not in visible.lower()
+    assert "Họ tên" in visible and "Tên khoá học" in visible

@@ -66,11 +66,11 @@ def from_form(form, variables, columns: list[str], course_fields) -> tuple[dict,
         if source == "fixed":
             value = form.get(f"fixed:{var}", "").strip()
             if not value:
-                errors.append(f"Biến {var} chưa nhập giá trị cố định")
+                errors.append(f"“{label(var)}” chưa nhập nội dung")
                 continue
         entry = {"source": source, "value": value}
         if source not in ("column", "course", "fixed") or not _still_valid(entry, columns, course_fields):
-            errors.append(f"Biến {var} chưa chọn nguồn")
+            errors.append(f"“{label(var)}” chưa chọn lấy từ đâu")
             continue
         result[var] = entry
     return {"email_column": email, "variables": result}, errors
@@ -83,7 +83,7 @@ def gaps(saved: dict, variables, columns: list[str], course_fields) -> list[str]
     """
     errors = [] if saved.get("email_column") in columns else ["Chưa chọn cột email người nhận"]
     entries = saved.get("variables") or {}
-    return errors + [f"Biến {var} chưa chọn nguồn" for var in variables
+    return errors + [f"“{label(var)}” chưa chọn lấy từ đâu" for var in variables
                      if not _still_valid(entries.get(var) or {}, columns, course_fields)]
 
 
@@ -101,3 +101,25 @@ def values_for(saved: dict, course_values: dict, recipient_data: dict) -> dict:
         else:
             values[var] = m["value"]
     return values
+
+
+COURSE_LABELS = {
+    "course_fullname": "Tên khoá học", "course_shortname": "Mã khoá học", "course_summary": "Mô tả khoá học",
+    "course_startdate": "Ngày khai giảng", "course_enddate": "Ngày kết thúc", "course_category": "Danh mục khoá học",
+    "course_url": "Link khoá học", "course_image_url": "Ảnh khoá học",
+}
+VARIABLE_LABELS = {
+    "ho_ten": "Họ tên", "ten": "Tên", "email": "Email", "so_dien_thoai": "Số điện thoại", "sdt": "Số điện thoại",
+    "lop": "Lớp", "khoa": "Khoa", "ma_sv": "Mã sinh viên", "ten_khoa": "Tên khoá học", "ten_khoa_hoc": "Tên khoá học",
+    "ngay_khai_giang": "Ngày khai giảng", "hoc_phi": "Học phí", "hotline": "Hotline", "link_dang_ky": "Link đăng ký",
+    "unsubscribe_url": "Link huỷ nhận mail",
+}
+
+
+def label(name: str) -> str:
+    """Tên hiển thị cho người dùng non-tech: biến `{{ho_ten}}` → "Họ tên", `course_startdate` → "Ngày khai giảng"."""
+    if name in VARIABLE_LABELS or name in COURSE_LABELS:
+        return VARIABLE_LABELS.get(name) or COURSE_LABELS[name]
+    if name.startswith("course_cf_"):
+        return "Trường riêng trên Moodle: " + name.removeprefix("course_cf_").replace("_", " ")
+    return name.replace("_", " ").capitalize()

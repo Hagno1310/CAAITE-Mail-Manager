@@ -17,6 +17,7 @@
 body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 16px/1.55 var(--font); }
 a { color: var(--primary); text-underline-offset: 2px; }
 a:hover { color: var(--primary-hover); }
+code.faint { background: none; color: var(--muted); padding: 0; font-size: 12px; }
 code { font-family: var(--mono); font-size: 13px; background: var(--primary-soft); color: var(--primary); padding: 1px 6px; border-radius: 4px; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .skip-link { position: absolute; left: var(--s-2); top: -40px; background: var(--primary); color: #fff; padding: var(--s-2) var(--s-3); border-radius: var(--radius); z-index: 10; }

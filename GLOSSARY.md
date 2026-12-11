@@ -2,7 +2,21 @@
 
 Công cụ để nhân viên Trung tâm Đào tạo chuyên sâu AI gửi mail giới thiệu khoá học hàng loạt tới sinh viên/giảng viên PTIT.
 
-Tên tiếng Việt dùng khi trao đổi và trên UI; tên trong ngoặc là tên cố định trong code.
+Tên tiếng Việt dùng khi trao đổi; tên trong ngoặc là tên cố định trong code. Người dùng là nhân viên không rành kỹ thuật, nên **chữ trên giao diện** dùng cột "Trên màn hình" bên dưới (chốt 12/12/2026); tên trong code không đổi.
+
+| Thuật ngữ | Trên màn hình | Code |
+|---|---|---|
+| Biến | Chỗ trống trong mail, hiện bằng tên dễ hiểu (`{{ho_ten}}` → "Họ tên"; mã hiện mờ bên cạnh) | `variable` |
+| Trường khoá học | Thông tin khoá học: Tên khoá học, Ngày khai giảng, Ngày kết thúc, Link khoá học, Ảnh khoá học, Mô tả khoá học, Danh mục khoá học | `course_*` |
+| Cột Excel | Cột trong file Excel | — |
+| Giá trị cố định | Nhập tay (giống nhau cho mọi người) | `source: fixed` |
+| Bảng map | Cách ghép thông tin (bước 4 "Ghép thông tin vào mail") | `mapping` |
+| Reply-To | Email nhận phản hồi | `reply_to` |
+| Danh sách chặn | Không nhận mail nữa (đã huỷ nhận mail, địa chỉ hỏng hoặc báo spam) | `suppression` |
+| Upload / CSV UTF-8 / sheet | Tải lên file Excel / file CSV / trang tính (sheet) | — |
+| Kiểm tra lại | Kiểm tra lại danh sách | — |
+
+Tên dễ hiểu sinh ở một chỗ: `app/mapping.py` → `label()` (filter Jinja `label`).
 
 ## Soạn mail
 

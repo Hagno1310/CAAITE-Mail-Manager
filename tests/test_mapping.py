@@ -85,9 +85,9 @@ def test_from_form_requires_email_column_and_a_source_for_every_variable():
     _, errors = mapping.from_form(form, ["ho_ten", "hotline", "lop"], COLUMNS, COURSE_FIELDS)
     assert errors == [
         "Chưa chọn cột email người nhận",
-        "Biến ho_ten chưa chọn nguồn",
-        "Biến hotline chưa nhập giá trị cố định",
-        "Biến lop chưa chọn nguồn",
+        "“Họ tên” chưa chọn lấy từ đâu",
+        "“Hotline” chưa nhập nội dung",
+        "“Lớp” chưa chọn lấy từ đâu",
     ]
 
 
@@ -105,7 +105,7 @@ def test_gaps_lists_what_a_saved_mapping_no_longer_covers():
     }}
     assert mapping.gaps(saved, ["ho_ten"], COLUMNS, COURSE_FIELDS) == []
     assert mapping.gaps(saved, ["ho_ten", "ten_khoa", "lop"], ["Họ và tên"], COURSE_FIELDS) == [
-        "Chưa chọn cột email người nhận", "Biến ten_khoa chưa chọn nguồn", "Biến lop chưa chọn nguồn",
+        "Chưa chọn cột email người nhận", "“Tên khoá học” chưa chọn lấy từ đâu", "“Lớp” chưa chọn lấy từ đâu",
     ]
 
 
@@ -119,3 +119,10 @@ def test_values_for_takes_each_variable_from_its_source():
     assert mapping.values_for(saved, course, {"ho_ten": "An"}) == {
         "ho_ten": "An", "ten_khoa": "AI cơ bản", "hotline": "0912 345 678",
     }
+
+
+def test_label_gives_plain_names_for_variables_and_course_fields():
+    assert mapping.label("ho_ten") == "Họ tên"
+    assert mapping.label("course_startdate") == "Ngày khai giảng"
+    assert mapping.label("course_cf_hoc_phi") == "Trường riêng trên Moodle: hoc phi"
+    assert mapping.label("ma_lop_hoc") == "Ma lop hoc"  # tên lạ: vẫn đọc được

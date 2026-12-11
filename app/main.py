@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import create_engine, text
 
-from app import auth, campaigns, course_images, mail_templates, moodle, render, worker
+from app import auth, campaigns, course_images, mail_templates, mapping, moodle, render, worker
 from app.config import Settings, load_settings
 
 log = logging.getLogger("mailtools")
@@ -41,6 +41,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
     templates.env.globals["settings"] = settings
     templates.env.filters["vn_datetime"] = render.format_datetime
+    templates.env.filters["label"] = mapping.label  # tên dễ hiểu cho biến / trường khoá học
     templates.env.globals["signed_in_email"] = auth.signed_in_email
 
     auth.install(app, settings, templates)

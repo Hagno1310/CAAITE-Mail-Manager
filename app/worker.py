@@ -144,7 +144,7 @@ def tick(app, sleep=time.sleep, limit: int = BATCH, stop: threading.Event | None
         blocked = set(c.execute(select(suppressions.c.email).where(suppressions.c.email.in_([r.email for r in todo]))).scalars())
         if blocked:
             c.execute(update(recipients).where(recipients.c.id.in_([r.id for r in todo if r.email in blocked]))
-                      .values(status="skipped", last_error="Trong danh sách chặn"))
+                      .values(status="skipped", last_error="Không nhận mail nữa"))
             c.execute(update(campaigns).where(campaigns.c.id == campaign["id"])  # bỏ qua thì không tính vào tổng
                       .values(total=campaigns.c.total - sum(r.email in blocked for r in todo)))
             todo = [r for r in todo if r.email not in blocked]

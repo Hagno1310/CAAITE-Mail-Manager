@@ -37,7 +37,7 @@ class Report:
         """Vd. "1987 hợp lệ · 8 trùng · 3 sai định dạng · 2 trong danh sách chặn · 5 ngoài domain PTIT · 4 thiếu dữ liệu"."""
         parts = [
             (len(self.duplicates), "trùng"), (len(self.invalid), "sai định dạng"),
-            (len(self.suppressed), "trong danh sách chặn"), (len(self.outside_domain), "ngoài domain PTIT"),
+            (len(self.suppressed), "không nhận mail nữa"), (len(self.outside_domain), "ngoài domain PTIT"),
             (len({row for row, _, _ in self.missing}), "thiếu dữ liệu"),
         ]
         return " · ".join([f"{len(self.valid)} hợp lệ"] + [f"{n} {label}" for n, label in parts if n])
@@ -47,7 +47,7 @@ class Report:
         lists = [
             ("Đã loại — email sai định dạng", [f"dòng {n}: {e}" for n, e in self.invalid]),
             ("Đã loại — email trùng (giữ dòng đầu)", [f"dòng {n}: {e} (trùng dòng {first})" for n, e, first in self.duplicates]),
-            ("Đã loại — trong danh sách chặn", [f"dòng {n}: {e}" for n, e in self.suppressed]),
+            ("Đã loại — không nhận mail nữa", [f"dòng {n}: {e}" for n, e in self.suppressed]),
             ("Cảnh báo — ngoài domain PTIT (vẫn gửi)", [f"dòng {n}: {e}" for n, e in self.outside_domain]),
         ]
         return [(title, lines) for title, lines in lists if lines]
@@ -96,7 +96,7 @@ def errors_csv(report: Report) -> bytes:
         [(row, email, f'Thiếu cột "{col}"') for row, col, email in report.missing]
         + [(row, email, "Email sai định dạng") for row, email in report.invalid]
         + [(row, email, f"Trùng email với dòng {first}") for row, email, first in report.duplicates]
-        + [(row, email, "Trong danh sách chặn") for row, email in report.suppressed]
+        + [(row, email, "Không nhận mail nữa") for row, email in report.suppressed]
     )
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")

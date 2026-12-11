@@ -147,7 +147,7 @@ def save_recipients(conn, campaign_id: int, skip_sent: bool | None = None) -> ch
 def mapping_gaps(engine: Engine, campaign: dict) -> list[str]:
     """Bảng map đã lưu còn dùng được với mẫu mail, file và khoá học hiện tại không (rỗng = dùng được)."""
     if not campaign["mapping"]:
-        return ["Chưa map biến"]
+        return ["Chưa ghép thông tin (bước 4)"]
     return mapping.gaps(campaign["mapping"], *mapping_inputs(get_template(engine, campaign["template_id"]), campaign))
 
 
@@ -176,7 +176,9 @@ def preview_recipient(engine: Engine, campaign: dict, template: dict, settings, 
     try:
         result["mail"] = render_recipient(template, campaign, rec.data,
                                           unsubscribe.url_for(settings.app_base_url, rec.email, settings.secret_key))
-    except (render.MissingValues, render.TemplateError) as e:
+    except render.MissingValues as e:
+        result["error"] = "Thiếu nội dung cho: " + ", ".join(mapping.label(n) for n in sorted(e.names))
+    except render.TemplateError as e:
         result["error"] = str(e)
     return result
 
@@ -360,7 +362,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         )
         snapshot = moodle.course_snapshot(course, image_url)
         if image_error:  # thông báo một lần, không lưu vào dữ liệu khoá học đã chốt
-            request.session["flash_error"] = f"Không tải được ảnh khoá học: {image_error} — biến course_image_url sẽ rỗng."
+            request.session["flash_error"] = f"Không tải được ảnh khoá học: {image_error} — mail sẽ không có ảnh khoá học."
         update_draft(request, campaign["id"], *conditions, course_id=course.id, course_snapshot=snapshot,
                      wizard_step=func.greatest(table.c.wizard_step, 3))
         return RedirectResponse(f"/campaigns/{campaign['id']}", status_code=303)
@@ -475,7 +477,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             request.session["flash_error"] = f"Nhập 1–{MAX_TEST_ADDRESSES} email hợp lệ để gửi thử"
             return back
         if campaign["wizard_step"] < 5 or mapping_gaps(engine, campaign):
-            request.session["flash_error"] = "Chưa gửi thử được: hoàn thành bước 4 (map biến) trước"
+            request.session["flash_error"] = "Chưa gửi thử được: hoàn thành bước 4 (ghép thông tin) trước"
             return back
         with engine.begin() as c:
             update_draft(request, campaign_id, conn=c, wizard_step=table.c.wizard_step)
@@ -537,9 +539,9 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
                 return refuse("Thời điểm hẹn phải ở tương lai")
         reply_to = reply_to.strip().lower()
         if reply_to and not checks.EMAIL.fullmatch(reply_to):
-            return refuse("Reply-To không phải email hợp lệ")
+            return refuse("Email nhận phản hồi không hợp lệ")
         if campaign["wizard_step"] < 5 or mapping_gaps(engine, campaign):
-            return refuse("Chưa gửi được: hoàn thành bước 4 (map biến) trước")
+            return refuse("Chưa gửi được: hoàn thành bước 4 (ghép thông tin) trước")
         r = recipients_table
         with engine.begin() as c:  # một transaction đã khoá nháp: kiểm tra lại → đối chiếu → chụp → xếp hàng
             update_draft(request, campaign_id, conn=c, wizard_step=table.c.wizard_step)
@@ -629,7 +631,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
                      status=case((table.c.status == "done", "scheduled"), else_=table.c.status),
                      scheduled_at=func.coalesce(table.c.scheduled_at, func.now()), finished_at=None) as c:
             blocked = c.execute(r.update().where(*failed, r.c.email.in_(select(sup.c.email)))
-                                .values(status="skipped", last_error="Trong danh sách chặn")).rowcount
+                                .values(status="skipped", last_error="Không nhận mail nữa")).rowcount
             retried = c.execute(r.update().where(*failed)
                                 .values(status="pending", attempts=0, next_attempt_at=None)).rowcount
             c.execute(table.update().where(table.c.id == campaign_id).values(
