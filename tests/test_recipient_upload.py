@@ -29,7 +29,7 @@ def upload(client, cid, name, content):
 
 
 def summary(client, cid):
-    return client.get(f"/campaigns/{cid}").text
+    return client.get(f"/campaigns/{cid}?step=3").text
 
 
 def test_csv_upload_shows_row_count_and_columns(client, cid):

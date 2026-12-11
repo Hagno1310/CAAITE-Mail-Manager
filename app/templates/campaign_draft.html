@@ -3,7 +3,7 @@
 {% block title %}{{ campaign.name }} · MailTools{% endblock %}
 {% block head %}
 <style>
-  .step .card, .step form.card, #course-list { max-width: 46rem; }
+  .step .card, .step form.card, #course-list, .done-steps { max-width: 46rem; }
   #course-list { max-height: 22rem; overflow: auto; padding: var(--s-1); }
   #course-list label { display: block; padding: var(--s-2); border-radius: var(--radius); font-weight: 400; }
   #course-list label:hover { background: var(--canvas); }
@@ -15,19 +15,21 @@
   .step .mail-card { max-width: none; }
   iframe.mail-preview { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
   .step table.list td input, .step table.list td select { width: 100%; }
+  .done-steps dd a { margin-left: var(--s-2); font-size: 13px; }
+  .wizard-nav { display: flex; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-5); max-width: 46rem; }
+  details.mapping > summary { cursor: pointer; font-weight: 500; padding: var(--s-2) 0; }
 </style>
 {% endblock %}
 {% block content %}
+{% set steps = [(1, "Mẫu mail"), (2, "Khoá học"), (3, "Người nhận"), (4, "Ghép thông tin"), (5, "Kiểm tra"), (6, "Xem trước & gửi thử"), (7, "Xác nhận gửi")] %}
+{% set step_url = "/campaigns/%d?step=" % campaign.id %}
 {{ ui.back("/campaigns", "Đợt gửi") }}
 <h1>{{ campaign.name }} {{ ui.badge("draft") }}</h1>
-<p class="muted">Bước 1: mẫu mail <strong>{{ template.name }}</strong>{% if template.archived_at %} (đã lưu trữ){% endif %}</p>
 
-{% set current = 6 if mail_preview else step %}
-{% set reached = 6 if mail_preview else campaign.wizard_step %}
 <ol class="stepper" aria-label="Các bước">
-  {% for n, label in [(1, "Mẫu mail"), (2, "Khoá học"), (3, "Người nhận"), (4, "Ghép thông tin"), (5, "Kiểm tra"), (6, "Xem trước & gửi")] %}
+  {% for n, label in steps %}
   <li class="{{ 'done' if n < reached and n != current }}"{% if n == current %} aria-current="step"{% endif %}>
-    {%- if 2 <= n <= 4 and n <= reached and n != current %}<a href="/campaigns/{{ campaign.id }}?step={{ n }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}
+    {%- if 2 <= n <= reached and n != current %}<a href="{{ step_url }}{{ n }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}
   </li>
   {% endfor %}
 </ol>
@@ -35,9 +37,29 @@
 {{ ui.alert(error, flash=True) }}
 {{ ui.alert(notice, "notice", flash=True) }}
 
-<section class="step{{ ' current' if current == 2 }}" id="step-2">
-<h2>Bước 2: chọn khoá học</h2>
+{# Tóm tắt các bước trước bước đang làm, kèm link sửa #}
+<div class="card done-steps">
+  <dl class="facts">
+    <dt>Mẫu mail</dt><dd>{{ template.name }}{% if template.archived_at %} (đã lưu trữ){% endif %}</dd>
+    {% if current > 2 and course %}<dt>Khoá học</dt><dd>{{ course.course_fullname }}{% if course.course_startdate %} · khai giảng {{ course.course_startdate }}{% endif %}<a href="{{ step_url }}2">Sửa</a></dd>{% endif %}
+    {% if current > 3 and campaign.upload_name %}<dt>Người nhận</dt><dd>{{ campaign.upload_name }} · {{ row_count }} dòng<a href="{{ step_url }}3">Sửa</a></dd>{% endif %}
+    {% if current > 4 and campaign.mapping %}<dt>Ghép thông tin</dt><dd>Đủ {{ variables | length }} thông tin<a href="{{ step_url }}4">Sửa</a></dd>{% endif %}
+    {% if current > 5 and report %}<dt>Kiểm tra</dt><dd>{{ report.summary }}<a href="{{ step_url }}5">Xem</a></dd>{% endif %}
+    {% if current > 6 and campaign.tested_at %}<dt>Gửi thử</dt><dd>{{ campaign.tested_at | vn_datetime }}<a href="{{ step_url }}6">Gửi lại</a></dd>{% endif %}
+  </dl>
+</div>
 
+{% macro wizard_nav(back=True, forward=True) %}
+<nav class="wizard-nav" aria-label="Chuyển bước">
+  {% if back and current > 2 %}<a class="btn btn-secondary" href="{{ step_url }}{{ current - 1 }}">← Quay lại</a>{% else %}<span></span>{% endif %}
+  {% if forward and current < reached %}<a class="btn" href="{{ step_url }}{{ current + 1 }}">Tiếp tục →</a>{% endif %}
+</nav>
+{% endmacro %}
+
+{% if current == 2 %}
+<section class="step current" id="step-2">
+<h2>Bước 2: chọn khoá học</h2>
+<p class="muted">Mail giới thiệu khoá học nào? Thông tin khoá học (tên, ngày khai giảng, ảnh…) lấy từ Moodle.</p>
 {% if course %}
 <div class="card">
   {% if course.course_image_url %}<img class="course-image" src="{{ course.course_image_url }}" alt="Ảnh khoá học">{% endif %}
@@ -48,10 +70,7 @@
   <div class="actions">{{ ui.action("/campaigns/%d/course/refresh" % campaign.id, "Lấy lại dữ liệu từ Moodle", small=True) }}</div>
 </div>
 {% endif %}
-
-{% if step > 2 %}
-<p><a href="/campaigns/{{ campaign.id }}?step=2">Đổi khoá học</a></p>
-{% elif not moodle_ready %}
+{% if not moodle_ready %}
 {{ ui.alert(not_configured) }}
 {% else %}
 <form method="post" action="/campaigns/{{ campaign.id }}/course">
@@ -60,7 +79,7 @@
     <select id="category" aria-label="Danh mục"><option value="">Tất cả danh mục</option></select>
   </div>
   <div id="course-list" class="card" aria-live="polite">Đang tải…</div>
-  <p><button type="submit">{{ "Đổi sang khoá đã chọn" if course else "Chọn khoá học" }}</button></p>
+  <button type="submit">{{ "Đổi sang khoá đã chọn" if course else "Chọn khoá học" }} →</button>
 </form>
 <script>
   const list = document.getElementById("course-list");
@@ -98,11 +117,14 @@
   load();
 </script>
 {% endif %}
+{{ wizard_nav(back=False) }}
 </section>
+{% endif %}
 
-{% if step >= 3 %}
-<section class="step{{ ' current' if current == 3 }}" id="step-3">
+{% if current == 3 %}
+<section class="step current" id="step-3">
 <h2>Bước 3: danh sách người nhận</h2>
+<p class="muted">Tải lên file Excel có cột email (và các cột như họ tên nếu mail có lời chào riêng).</p>
 {% if sheet_choice %}
 <div class="card">
   File <strong>{{ sheet_choice.filename }}</strong> có nhiều trang tính (sheet) — chọn trang chứa danh sách người nhận:
@@ -141,54 +163,61 @@
   </div>
   <span class="hint">File Excel (.xlsx) hoặc CSV. Dòng đầu tiên là tên cột (ví dụ: Email, Họ và tên). Tối đa {{ limits.rows }} người, {{ limits.size }}. File không được lưu lại trên máy chủ.</span>
 </form>
+{{ wizard_nav() }}
 </section>
 {% endif %}
 
-{% if step >= 4 and campaign.upload_name %}
-<section class="step{{ ' current' if current == 4 }}" id="step-4">
+{% if current == 4 and campaign.upload_name %}
+{% set missing_vars = variables | reject("in", mapping.variables) | list %}
+{% set complete = mapping.email_column and not missing_vars %}
+<section class="step current" id="step-4">
 <h2>Bước 4: ghép thông tin vào mail</h2>
 <p class="muted">Mỗi chỗ trống trong mail lấy nội dung từ đâu: một cột trong file Excel, thông tin khoá học, hoặc tự nhập.</p>
 <form method="post" action="/campaigns/{{ campaign.id }}/mapping">
-  <div class="field">
-    <label for="email_column">Cột chứa email người nhận (bắt buộc)</label>
-    <select id="email_column" name="email_column" required>
-      <option value="">— chọn cột —</option>
-      {% for col in campaign.upload_columns %}<option value="{{ col }}" {{ "selected" if col == mapping.email_column }}>{{ col }}</option>{% endfor %}
-    </select>
-  </div>
-  <div class="table-wrap"><table class="list">
-    <thead><tr><th>Chỗ trống trong mail</th><th>Lấy nội dung từ</th><th>Nội dung nhập tay</th></tr></thead>
-    <tbody>
-    {% for var in variables %}
-      {% set m = mapping.variables.get(var) or {} %}
-      {% set chosen = "fixed" if m.source == "fixed" else (m.source ~ ":" ~ m.value if m.source else "") %}
-      <tr>
-        <td><strong>{{ var | label }}</strong><br><code class="faint">{{ "{{" ~ var ~ "}}" }}</code></td>
-        <td><select name="var:{{ var }}" required aria-label="{{ var | label }} lấy nội dung từ đâu">
-          <option value="">— chọn —</option>
-          <optgroup label="Cột trong file Excel">
-            {% for col in campaign.upload_columns %}<option value="column:{{ col }}" {{ "selected" if chosen == "column:" ~ col }}>{{ col }}</option>{% endfor %}
-          </optgroup>
-          {% if course_fields %}<optgroup label="Thông tin khoá học (Moodle)">
-            {% for f in course_fields %}<option value="course:{{ f }}" {{ "selected" if chosen == "course:" ~ f }}>{{ f | label }}</option>{% endfor %}
-          </optgroup>{% endif %}
-          <option value="fixed" {{ "selected" if chosen == "fixed" }}>Nhập tay (giống nhau cho mọi người)…</option>
-        </select></td>
-        <td><input name="fixed:{{ var }}" value="{{ m.value if m.source == 'fixed' }}" placeholder="chỉ dùng khi chọn Nhập tay" aria-label="Nội dung nhập tay cho {{ var | label }}"></td>
-      </tr>
-    {% endfor %}
-      <tr><td><strong>Link huỷ nhận mail</strong><br><code class="faint">{{ "{{unsubscribe_url}}" }}</code></td><td colspan="2" class="muted">Hệ thống tự tạo link huỷ đăng ký cho từng người</td></tr>
-    </tbody>
-  </table></div>
-  <div class="actions"><button type="submit">Lưu cách ghép</button>
+  <details class="mapping card"{% if not complete or error %} open{% endif %}>
+    <summary>{% if complete %}✓ Đã tự ghép đủ {{ variables | length }}/{{ variables | length }} thông tin — bấm để xem / sửa{% else %}Còn {{ missing_vars | length }} thông tin chưa ghép — chọn ở bảng dưới{% endif %}</summary>
+    <div class="field">
+      <label for="email_column">Cột chứa email người nhận (bắt buộc)</label>
+      <select id="email_column" name="email_column" required>
+        <option value="">— chọn cột —</option>
+        {% for col in campaign.upload_columns %}<option value="{{ col }}" {{ "selected" if col == mapping.email_column }}>{{ col }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="table-wrap"><table class="list">
+      <thead><tr><th>Chỗ trống trong mail</th><th>Lấy nội dung từ</th><th>Nội dung nhập tay</th></tr></thead>
+      <tbody>
+      {% for var in variables %}
+        {% set m = mapping.variables.get(var) or {} %}
+        {% set chosen = "fixed" if m.source == "fixed" else (m.source ~ ":" ~ m.value if m.source else "") %}
+        <tr>
+          <td><strong>{{ var | label }}</strong><br><code class="faint">{{ "{{" ~ var ~ "}}" }}</code></td>
+          <td><select name="var:{{ var }}" required aria-label="{{ var | label }} lấy nội dung từ đâu">
+            <option value="">— chọn —</option>
+            <optgroup label="Cột trong file Excel">
+              {% for col in campaign.upload_columns %}<option value="column:{{ col }}" {{ "selected" if chosen == "column:" ~ col }}>{{ col }}</option>{% endfor %}
+            </optgroup>
+            {% if course_fields %}<optgroup label="Thông tin khoá học (Moodle)">
+              {% for f in course_fields %}<option value="course:{{ f }}" {{ "selected" if chosen == "course:" ~ f }}>{{ f | label }}</option>{% endfor %}
+            </optgroup>{% endif %}
+            <option value="fixed" {{ "selected" if chosen == "fixed" }}>Nhập tay (giống nhau cho mọi người)…</option>
+          </select></td>
+          <td><input name="fixed:{{ var }}" value="{{ m.value if m.source == 'fixed' }}" placeholder="chỉ dùng khi chọn Nhập tay" aria-label="Nội dung nhập tay cho {{ var | label }}"></td>
+        </tr>
+      {% endfor %}
+        <tr><td><strong>Link huỷ nhận mail</strong><br><code class="faint">{{ "{{unsubscribe_url}}" }}</code></td><td colspan="2" class="muted">Hệ thống tự tạo link huỷ đăng ký cho từng người</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+  <div class="actions"><button type="submit">Lưu & kiểm tra danh sách →</button>
   {% if report %}<span class="muted">Đã lưu — lần sau dùng mẫu mail này sẽ tự ghép như vậy.</span>{% endif %}</div>
 </form>
+{{ wizard_nav(forward=campaign.mapping is not none) }}
 </section>
 {% endif %}
 
-{% if report and step >= 5 %}
+{% if current == 5 and report %}
 {% set shown = 20 %}
-<section class="step{{ ' current' if current == 5 }}" id="step-5">
+<section class="step current" id="step-5">
 <h2>Bước 5: kiểm tra dữ liệu</h2>
 <p><strong>{{ report.summary }}</strong></p>
 {% if out_of_date %}{{ ui.alert('Kết quả kiểm tra đã thay đổi (có người vừa huỷ nhận mail hoặc vừa được gửi mail) — bấm "Kiểm tra lại danh sách" để cập nhật.', "warning") }}{% endif %}
@@ -202,7 +231,7 @@
 {% endmacro %}
 {% if report.blocked %}
 <div class="error" role="alert">
-  <strong>Chưa sang được bước 6:</strong> bổ sung dữ liệu các dòng dưới đây trong Excel rồi upload lại.
+  <strong>Chưa sang được bước 6:</strong> bổ sung dữ liệu các dòng dưới đây trong Excel rồi tải lên lại ở bước 3.
   <ul>{% for row, col, _ in report.missing[:shown] %}<li>dòng Excel số {{ row }} — thiếu cột "{{ col }}"</li>{% endfor %}</ul>
   {% if report.missing|length > shown %}<p>… và {{ report.missing|length - shown }} ô trống nữa.</p>{% endif %}
 </div>
@@ -220,20 +249,23 @@
   <div class="actions tight"><button type="submit" class="btn-secondary">{{ "Lưu & kiểm tra lại danh sách" if already_sent else "Kiểm tra lại danh sách" }}</button>
   <span class="muted">Bấm khi có người vừa huỷ nhận mail.</span></div>
 </form>
+{{ wizard_nav() }}
 </section>
 {% endif %}
 
-{% if mail_preview and step >= 5 %}
-<section class="step{{ ' current' if current == 6 }}" id="step-6">
-<h2 id="preview">Bước 6: xem trước</h2>
-{% if not mail_preview.total %}
+{% if current in (6, 7) and mail_preview and not mail_preview.total %}
 {{ ui.alert("Không còn người nhận nào để gửi (tất cả đã bị loại hoặc bỏ qua).") }}
-{% else %}
+{% elif current in (6, 7) and mail_preview %}
 {% set p = mail_preview %}
+
+{% if current == 6 %}
+<section class="step current" id="step-6">
+<h2 id="preview">Bước 6: xem trước & gửi thử</h2>
+<p class="muted">Đây đúng là mail từng người sẽ nhận. Gửi thử cho chính mình để xem trên hộp thư thật trước khi gửi.</p>
 <nav aria-label="Duyệt người nhận" class="preview-nav">
-  {% if p.position > 1 %}<a href="/campaigns/{{ campaign.id }}?i={{ p.position - 1 }}#preview" aria-label="Người nhận trước">‹</a>{% else %}<span class="muted" aria-hidden="true">‹</span>{% endif %}
+  {% if p.position > 1 %}<a href="{{ step_url }}6&i={{ p.position - 1 }}" aria-label="Người nhận trước">‹</a>{% else %}<span class="muted" aria-hidden="true">‹</span>{% endif %}
   <span>Người nhận {{ p.position }}/{{ p.total }}: <strong>{{ p.email }}</strong> <span class="muted">(dòng Excel số {{ p.row_number }})</span></span>
-  {% if p.position < p.total %}<a href="/campaigns/{{ campaign.id }}?i={{ p.position + 1 }}#preview" aria-label="Người nhận sau">›</a>{% else %}<span class="muted" aria-hidden="true">›</span>{% endif %}
+  {% if p.position < p.total %}<a href="{{ step_url }}6&i={{ p.position + 1 }}" aria-label="Người nhận sau">›</a>{% else %}<span class="muted" aria-hidden="true">›</span>{% endif %}
 </nav>
 {% if p.error %}
 {{ ui.alert("Không render được mail cho người nhận này: " ~ p.error) }}
@@ -247,26 +279,34 @@
   <h3>Gửi thử</h3>
   <label for="test-emails">Gửi mail của người nhận đang xem tới 1–3 email (cách nhau bởi dấu phẩy)</label>
   <div class="actions"><input id="test-emails" name="emails" value="{{ user }}" type="email" multiple required class="w-md" autocomplete="email">
-  <button type="submit" class="btn-secondary">Gửi thử</button></div>
+  <button type="submit" class="{{ 'btn-secondary' if campaign.tested_at and not test_stale }}">Gửi thử</button></div>
   <p class="muted">Tiêu đề thêm [TEST].{% if settings.is_dev %} Chế độ dev: mail thực tế về {{ settings.dev_mail_redirect }}.{% endif %}</p>
   {% if campaign.tested_at %}
   <p>Đã gửi thử lúc {{ campaign.tested_at | vn_datetime }} bởi {{ campaign.tested_by }}.</p>
   {% if test_stale %}{{ ui.alert("Nội dung đã thay đổi kể từ lần gửi thử — gửi thử lại trước khi gửi thật.", "warning") }}{% endif %}
+  {% else %}
+  <p class="muted">Cần gửi thử ít nhất một lần mới sang được bước 7 (gửi thật).</p>
   {% endif %}
 </form>
-{% if campaign.tested_at and not test_stale %}
-<form method="post" action="/campaigns/{{ campaign.id }}/launch" class="card" id="launch">
-  <h3>Xác nhận gửi</h3>
+{% endif %}
+{{ wizard_nav() }}
+</section>
+{% endif %}
+
+{% if current == 7 %}
+<section class="step current" id="step-7">
+<h2 id="launch">Bước 7: xác nhận gửi</h2>
+<form method="post" action="/campaigns/{{ campaign.id }}/launch" class="card">
+  <p>Mail có tiêu đề “<strong>{{ p.mail.subject if p.mail else template.subject }}</strong>” sẽ gửi tới <strong>{{ p.total }} người</strong>.</p>
   {{ ui.field("reply_to", "Email nhận phản hồi", campaign.reply_to or settings.mail_reply_to, type="email", hint="Người nhận bấm Trả lời sẽ gửi về địa chỉ này.", attrs={"class": "w-md"}) }}
+  {{ ui.field("send_at", "Hẹn giờ gửi (giờ Việt Nam)", type="datetime-local", hint="Để trống để gửi ngay.") }}
   <div class="field"><label for="confirm-count">Gõ <strong>{{ p.total }}</strong> (số người nhận) để xác nhận</label>
   <input id="confirm-count" name="confirm_count" inputmode="numeric" autocomplete="off" required size="8"></div>
-  {{ ui.field("send_at", "Hẹn giờ gửi (giờ Việt Nam)", type="datetime-local", hint="Để trống để gửi ngay.") }}
   {% if settings.is_dev %}<p class="muted">Chế độ dev: chỉ {{ settings.dev_max_per_campaign }} mail đầu được gửi, tất cả về {{ settings.dev_mail_redirect }}; còn lại đánh dấu bỏ qua.</p>{% endif %}
   <button type="submit">Gửi ngay / Hẹn giờ</button>
 </form>
-{% endif %}
-{% endif %}
-{% endif %}
+{{ wizard_nav() }}
 </section>
+{% endif %}
 {% endif %}
 {% endblock %}

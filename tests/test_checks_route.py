@@ -65,14 +65,14 @@ def test_people_already_sent_this_course_are_warned_and_can_be_skipped(client):
     sql(client, "UPDATE campaign_recipients SET status = 'sent' WHERE campaign_id = :c", c=old)
 
     cid = mapped_draft(client, "a@stu.ptit.edu.vn,An\nb@stu.ptit.edu.vn,Bình\n")
-    page = client.get(f"/campaigns/{cid}").text
+    page = client.get(f"/campaigns/{cid}?step=5").text
     assert f"1 người đã được gửi mail về khoá này trong đợt #{old}" in page
     assert 'name="skip_sent"' in page and "checked" not in page.split('name="skip_sent"')[1].split(">")[0]
 
     assert client.post(f"/campaigns/{cid}/check", data={"skip_sent": "1"}).status_code == 303
     statuses = dict(sql(client, "SELECT email, status FROM campaign_recipients WHERE campaign_id = :c", c=cid).all())
     assert statuses == {"a@stu.ptit.edu.vn": "skipped", "b@stu.ptit.edu.vn": "pending"}
-    assert "checked" in client.get(f"/campaigns/{cid}").text.split('name="skip_sent"')[1].split(">")[0]
+    assert "checked" in client.get(f"/campaigns/{cid}?step=5").text.split('name="skip_sent"')[1].split(">")[0]
 
     client.post(f"/campaigns/{cid}/mapping", data=MAP_FORM)  # lưu lại bảng map: vẫn giữ lựa chọn bỏ qua
     assert sql(client, "SELECT status FROM campaign_recipients WHERE campaign_id = :c AND email = 'a@stu.ptit.edu.vn'",

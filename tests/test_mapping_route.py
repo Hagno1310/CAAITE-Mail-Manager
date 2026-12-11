@@ -44,7 +44,7 @@ def test_saved_mapping_is_reused_by_next_campaign_of_same_template(client):
         "email_column": "Email", "var:ho_ten": "column:Họ và tên", "var:ten_khoa": "fixed", "fixed:ten_khoa": "AI cơ bản",
     })
     assert r.status_code == 303
-    assert "Đã lưu" in client.get(f"/campaigns/{cid}").text
+    assert "Đã lưu" in client.get(f"/campaigns/{cid}?step=4").text
 
     other = draft_with_upload(client, tid, csv_bytes("Tên đầy đủ,Họ và tên,Email\nx,y,b@ptit.edu.vn\n"))
     page = client.get(f"/campaigns/{other}").text

@@ -45,7 +45,7 @@ def test_malformed_emails_are_rejected(client, email):
 
 def test_html_in_cells_is_escaped_on_step5(client):
     cid = mapped_draft(client, "<script>x</script>@ptit.edu.vn,A\n")
-    page = client.get(f"/campaigns/{cid}").text
+    page = client.get(f"/campaigns/{cid}?step=5").text
     assert "<script>x</script>" not in page and "&lt;script&gt;x&lt;/script&gt;" in page
 
 

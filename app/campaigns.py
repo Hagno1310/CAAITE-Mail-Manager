@@ -220,18 +220,21 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
     def draft_page(request: Request, campaign: dict, step: int | None = None, *, error: str | None = None,
                    status: int = 200, sheet_choice: dict | None = None, mapping_form: dict | None = None,
                    preview_index: int = 1):
-        """Trang nháp: các bước đã làm + bước đang làm (mặc định là wizard_step)."""
+        """Trang nháp: mỗi màn một bước (SPEC 4.2, 7 bước). `step` = bước muốn xem, mặc định bước xa nhất đã tới.
+
+        Bước đã tới: wizard_step (2–5, lưu trong DB); 6 khi bước 5 đạt; 7 khi đã gửi thử và nội dung chưa đổi.
+        """
         engine = request.app.state.engine
         template = get_template(engine, campaign["template_id"])
         snapshot = campaign["course_snapshot"]
-        step = min(step or campaign["wizard_step"], campaign["wizard_step"])
+        reached = campaign["wizard_step"]
         row_count, preview = rows_summary(engine, campaign["id"])
         choice = request.session.get("sheet_choice")
         if sheet_choice is None and choice and choice["campaign_id"] == campaign["id"]:
             pending = request.app.state.pending_uploads.get(choice["token"], campaign["id"])
             if pending is not None:
                 sheet_choice = {"token": choice["token"], "filename": pending.filename, "sheets": pending.sheets}
-                step = 3
+                step, reached = 3, max(reached, 3)
         variables, columns, course_fields = [], [], []
         if campaign["wizard_step"] >= 4:
             variables, columns, course_fields = mapping_inputs(template, campaign)
@@ -241,9 +244,9 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         report, already_sent, skip_sent, out_of_date = None, [], False, False
         gaps = mapping.gaps(campaign["mapping"], variables, columns, course_fields) \
             if campaign["wizard_step"] >= 5 and campaign["mapping"] else []
-        if gaps:  # mẫu mail / khoá học / file đổi sau khi map → về bước 4, ẩn bước 5
-            error = error or "Mẫu mail, khoá học hoặc file người nhận đã đổi — map lại biến: " + "; ".join(gaps)
-            step = min(step, 4)
+        if gaps:  # mẫu mail / khoá học / file đổi sau khi ghép → về bước 4
+            error = error or "Mẫu mail, khoá học hoặc file người nhận đã đổi — ghép lại thông tin: " + "; ".join(gaps)
+            reached = min(reached, 4)
         elif campaign["wizard_step"] >= 5 and campaign["mapping"]:
             with engine.connect() as c:
                 report, already = check_recipients(c, campaign, campaign["mapping"])
@@ -252,12 +255,18 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             skip_sent = "skipped" in stored.values()
             # Danh sách chặn / lịch sử gửi đổi sau lần kiểm tra → người nhận đã lưu không còn khớp, phải kiểm tra lại.
             out_of_date = stored != recipient_statuses(report, already, skip_sent)
-        mail_preview, test_stale = None, False
+        test_stale = False
         if report and not report.blocked and not out_of_date:  # chỉ người nhận đã qua bước 5
-            mail_preview = preview_recipient(engine, campaign, template, request.app.state.settings, preview_index)
+            reached = 6
             if campaign["test_hash"]:
                 with engine.connect() as c:
                     test_stale = content_hash(c, campaign, template) != campaign["test_hash"]
+                if not test_stale:
+                    reached = 7
+        current = min(step or reached, reached)
+        mail_preview = None
+        if current in (6, 7):
+            mail_preview = preview_recipient(engine, campaign, template, request.app.state.settings, preview_index)
         context = {
             "campaign": campaign,
             "report": report,
@@ -272,7 +281,8 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             "course_fields": course_fields,
             "mapping": mapping_form,
             "template": template,
-            "step": step,
+            "current": current,
+            "reached": reached,
             "course": moodle.snapshot_values(snapshot) if snapshot else None,
             "moodle_ready": request.app.state.moodle is not None,
             "not_configured": moodle.NOT_CONFIGURED,
@@ -401,7 +411,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         """Post/Redirect/Get: lỗi đi qua session, F5 chỉ tải lại trang chứ không gửi lại file."""
         if error:
             request.session["flash_error"] = error
-        return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
+        return RedirectResponse(f"/campaigns/{campaign_id}" + ("?step=3" if error else ""), status_code=303)
 
     def read_and_save(request: Request, campaign: dict, filename: str, content: bytes, sheet: str | None = None):
         try:
@@ -463,14 +473,14 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             c.execute(mail_templates_table.update().where(mail_templates_table.c.id == template["id"])
                       .values(last_mapping=result))
             save_recipients(c, campaign_id)  # SPEC: lưu map + chạy kiểm tra (bước 5)
-        return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
+        return RedirectResponse(f"/campaigns/{campaign_id}?step=5", status_code=303)
 
     @router.post("/{campaign_id:int}/test")
     def test_send(request: Request, campaign_id: int, user: CurrentUser,
                   emails: Annotated[str, Form()] = "", i: Annotated[int, Form()] = 1):
         """Gửi thử mail của người nhận đang xem trước tới 1–3 địa chỉ; không tạo người nhận (SPEC 4.2 bước 6)."""
         engine, settings = request.app.state.engine, request.app.state.settings
-        back = RedirectResponse(f"/campaigns/{campaign_id}?i={i}#preview", status_code=303)
+        back = RedirectResponse(f"/campaigns/{campaign_id}?step=6&i={i}", status_code=303)
         campaign = draft_or_409(request, campaign_id)
         addresses = parse_test_addresses(emails)
         if addresses is None:
@@ -523,7 +533,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         """
         engine, settings = request.app.state.engine, request.app.state.settings
         campaign = draft_or_409(request, campaign_id)
-        back = RedirectResponse(f"/campaigns/{campaign_id}#launch", status_code=303)
+        back = RedirectResponse(f"/campaigns/{campaign_id}?step=7", status_code=303)
 
         def refuse(message: str):
             request.session["flash_error"] = message
@@ -646,7 +656,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             with request.app.state.engine.begin() as c:
                 update_draft(request, campaign_id, conn=c, wizard_step=table.c.wizard_step)  # khoá: vẫn là nháp
                 save_recipients(c, campaign_id, bool(skip_sent))
-        return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
+        return RedirectResponse(f"/campaigns/{campaign_id}?step=5", status_code=303)
 
     @router.get("/{campaign_id:int}/errors.csv")
     def errors_csv(request: Request, campaign_id: int):

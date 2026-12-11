@@ -37,12 +37,12 @@ def image_path(page: str) -> str:
 
 
 def test_choosing_course_shows_self_hosted_image(client):
-    page = client.get(f"/campaigns/{choose_course_7(client)}").text
+    page = client.get(f"/campaigns/{choose_course_7(client)}?step=2").text
     assert "http://localhost:8000/public/course-images/7-" in page
 
 
 def test_image_is_public_without_sign_in(client, settings_for, tmp_path):
-    path = image_path(client.get(f"/campaigns/{choose_course_7(client)}").text)
+    path = image_path(client.get(f"/campaigns/{choose_course_7(client)}?step=2").text)
     app = create_app(settings_for("dev"))
     with TestClient(app, follow_redirects=False) as anonymous:
         anonymous.app.state.images_dir = tmp_path
@@ -61,7 +61,7 @@ def test_only_course_image_files_are_served(client, name):
 
 def test_image_download_failure_does_not_block_choosing_course(client):
     client.app.state.moodle = moodle_with_image(status=403)
-    page = client.get(f"/campaigns/{choose_course_7(client)}").text
+    page = client.get(f"/campaigns/{choose_course_7(client)}?step=2").text
     assert "Khoá học máy cơ bản" in page
     assert "Không tải được ảnh khoá học" in page
 

@@ -20,6 +20,7 @@ a:hover { color: var(--primary-hover); }
 code.faint { background: none; color: var(--muted); padding: 0; font-size: 12px; }
 code { font-family: var(--mono); font-size: 13px; background: var(--primary-soft); color: var(--primary); padding: 1px 6px; border-radius: 4px; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+[data-flash]:focus { outline: none; }  /* focus chỉ để trình đọc màn hình đọc thông báo */
 .skip-link { position: absolute; left: var(--s-2); top: -40px; background: var(--primary); color: #fff; padding: var(--s-2) var(--s-3); border-radius: var(--radius); z-index: 10; }
 .skip-link:focus { top: var(--s-2); color: #fff; }
 

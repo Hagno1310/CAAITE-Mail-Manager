@@ -99,7 +99,7 @@ DATA_DIR=data                       # ảnh khoá học (volume Docker appdata)
 6. **Sửa mẫu mail đang được dùng**: được phép. Đợt gửi nháp nhận nội dung mới, và lần gửi thử của nó hết hiệu lực. Đợt gửi đã bấm gửi dùng bản chụp nên không bị ảnh hưởng. Hai người cùng sửa thì bản lưu sau ghi đè bản trước (chưa khoá).
 7. **Không xoá thật, chỉ lưu trữ** (`archived_at`): mẫu đã lưu trữ bị ẩn khỏi danh sách chọn ở bước 1. Đợt gửi nháp đang dùng nó vẫn chạy tiếp được. Khôi phục được.
 
-### 4.2 Tạo đợt gửi (campaign) — wizard 6 bước
+### 4.2 Tạo đợt gửi (campaign) — wizard 7 bước
 
 Nguyên tắc: **mail gửi đi phải giống hệt mail đã xem trước.**
 
@@ -144,7 +144,9 @@ Mỗi biến hiện trên một dòng, có dropdown chọn nguồn:
 
 Còn dòng thiếu dữ liệu thì không qua được bước 6.
 
-**Bước 6 — Xem trước, gửi thử, xác nhận**
+Mỗi màn chỉ hiện một bước (`/campaigns/{id}?step=N`), có thanh bước, tóm tắt các bước đã xong kèm link sửa, nút "Quay lại" / "Tiếp tục". Không nhảy quá bước xa nhất đã tới. (Chốt 12/12/2026, #23.)
+
+**Bước 6 — Xem trước & gửi thử; Bước 7 — Xác nhận gửi** (bước 7 chỉ mở khi đã gửi thử và nội dung chưa đổi)
 1. **Preview**: bấm ‹ › để duyệt mail đã thay dữ liệu thật của từng người nhận (render y hệt lúc gửi).
 2. **Gửi thử**: nhập 1–3 email (mặc định là email người đang đăng nhập). Tiêu đề thêm tiền tố `[TEST]`. Phải gửi thử ít nhất 1 lần mới mở được nút gửi thật.
    - Lúc gửi thử, lưu `test_hash` = hash của (tiêu đề, HTML, bảng map, `course_snapshot`, danh sách người nhận). Khi bấm gửi thật, tính lại hash; không khớp thì báo "Nội dung đã thay đổi kể từ lần gửi thử", bắt gửi thử lại.
