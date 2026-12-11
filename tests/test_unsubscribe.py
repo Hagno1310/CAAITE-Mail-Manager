@@ -1,6 +1,9 @@
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app import unsubscribe
+from tests.support import BASE_ENV
 
 SECRET = "s" * 48
 
@@ -46,3 +49,60 @@ def test_unsubscribe_url_points_to_public_route():
     url = unsubscribe.url_for("https://mail.ptitai.org", "a@x.com", SECRET)
     token = url.removeprefix("https://mail.ptitai.org/unsubscribe/")
     assert unsubscribe.verify_token(token, SECRET) == "a@x.com"
+
+
+# --- #17: trang huỷ nhận mail (public) ---
+
+
+
+
+@pytest.fixture
+def anon(settings_for, clean_db):
+    from app.main import create_app
+
+    with TestClient(create_app(settings_for("dev"), start_worker=False), follow_redirects=False) as c:
+        yield c
+
+
+def reasons(client):
+    with client.app.state.engine.connect() as c:
+        return dict(c.execute(text("SELECT email, reason FROM suppressions")).all())
+
+
+def token_for(email):
+    return unsubscribe.make_token(email, BASE_ENV["SECRET_KEY"])
+
+
+def test_get_only_asks_for_confirmation(anon):
+    r = anon.get(f"/unsubscribe/{token_for('An@stu.ptit.edu.vn')}")
+    assert r.status_code == 200
+    assert "an@stu.ptit.edu.vn" in r.text and "Huỷ nhận mail" in r.text and 'method="post"' in r.text
+    assert reasons(anon) == {}  # mở link (kể cả máy quét link, trang xem trước) không huỷ
+
+
+def test_post_unsubscribes_and_confirms(anon):
+    r = anon.post(f"/unsubscribe/{token_for('an@stu.ptit.edu.vn')}")
+    assert r.status_code == 200 and "Đã huỷ" in r.text
+    assert reasons(anon) == {"an@stu.ptit.edu.vn": "unsubscribe"}
+    assert anon.post(f"/unsubscribe/{token_for('an@stu.ptit.edu.vn')}").status_code == 200  # bấm lại không lỗi
+
+
+def test_gmail_one_click_post(anon):
+    r = anon.post(f"/unsubscribe/{token_for('b@ptit.edu.vn')}", data={"List-Unsubscribe": "One-Click"})
+    assert r.status_code == 200 and reasons(anon) == {"b@ptit.edu.vn": "unsubscribe"}
+
+
+def test_existing_bounce_reason_is_kept(anon):
+    with anon.app.state.engine.begin() as c:
+        c.execute(text("INSERT INTO suppressions (email, reason) VALUES ('c@ptit.edu.vn', 'bounce')"))
+    anon.post(f"/unsubscribe/{token_for('c@ptit.edu.vn')}")
+    assert reasons(anon) == {"c@ptit.edu.vn": "bounce"}
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_tampered_token_is_400(anon, method):
+    good = token_for("an@stu.ptit.edu.vn")
+    bad = unsubscribe.make_token("x@ptit.edu.vn", "khac").split(".")[1]
+    r = getattr(anon, method)(f"/unsubscribe/{good.split('.')[0]}.{bad}")
+    assert r.status_code == 400 and "không hợp lệ" in r.text
+    assert reasons(anon) == {}

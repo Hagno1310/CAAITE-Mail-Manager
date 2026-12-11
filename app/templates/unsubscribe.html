@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "components.html" as ui %}
+{% block title %}Huỷ nhận mail · Trung tâm Đào tạo chuyên sâu AI{% endblock %}
+{% block content %}
+<div class="card narrow">
+  {% if state == "invalid" %}
+  <h1>Link không hợp lệ</h1>
+  <p>Link huỷ nhận mail không hợp lệ hoặc đã bị sửa. Hãy bấm lại đúng link “Huỷ nhận mail” ở cuối mail bạn nhận được.</p>
+  {% elif state == "done" %}
+  <h1>Đã huỷ nhận mail</h1>
+  {{ ui.alert("Từ nay %s sẽ không nhận mail giới thiệu khoá học từ Trung tâm nữa." % email, "notice") }}
+  <p class="muted">Bấm nhầm? Liên hệ Trung tâm Đào tạo chuyên sâu AI – PTIT để được nhận lại.</p>
+  {% else %}
+  <h1>Huỷ nhận mail</h1>
+  <p>Bạn sẽ không nhận mail giới thiệu khoá học từ Trung tâm Đào tạo chuyên sâu AI – PTIT nữa.</p>
+  <p>Email: <strong>{{ email }}</strong></p>
+  <form method="post" action="/unsubscribe/{{ token }}">
+    <button type="submit" class="btn-danger">Xác nhận huỷ nhận mail</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

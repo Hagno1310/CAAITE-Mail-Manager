@@ -10,7 +10,17 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import create_engine, text
 
-from app import auth, campaigns, course_images, mail_templates, mapping, moodle, render, worker
+from app import (
+    auth,
+    campaigns,
+    course_images,
+    mail_templates,
+    mapping,
+    moodle,
+    render,
+    unsubscribe,
+    worker,
+)
 from app.config import Settings, load_settings
 
 log = logging.getLogger("mailtools")
@@ -48,6 +58,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     app.include_router(mail_templates.build_router(templates))
     moodle.install(app, settings)
     campaigns.install(app, templates)
+    app.include_router(unsubscribe.build_router(templates))
     course_images.install(app, settings)
 
     @app.get("/healthz")
