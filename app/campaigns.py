@@ -6,16 +6,27 @@ import hashlib
 import json
 import re
 import smtplib
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from starlette.datastructures import UploadFile
 from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Engine, case, func, null, select
+from starlette.datastructures import UploadFile
 
-from app import auth, checks, course_images, mailer, mapping, moodle, recipients, render, unsubscribe
+from app import (
+    auth,
+    checks,
+    course_images,
+    mailer,
+    mapping,
+    moodle,
+    recipients,
+    render,
+    unsubscribe,
+)
 from app.auth import CurrentUser
 from app.db import campaign_recipients as recipients_table
 from app.db import campaign_rows as campaign_rows_table
@@ -546,6 +557,60 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
                          subject_snapshot=template["subject"], html_snapshot=template["html"],
                          mapping_snapshot=campaign["mapping"], reply_to=reply_to or settings.mail_reply_to or None)
         return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
+
+    @contextmanager
+    def control(request: Request, campaign_id: int, allowed: tuple[str, ...], **values):
+        """Đổi trạng thái đợt gửi đã bấm gửi (SPEC 4.3); trạng thái hiện tại không cho phép → 409."""
+        with request.app.state.engine.begin() as c:
+            done = c.execute(table.update().where(table.c.id == campaign_id, table.c.status.in_(allowed))
+                             .values(**values)).rowcount
+            if not done:
+                raise HTTPException(409, "Đợt gửi không ở trạng thái cho phép thao tác này — tải lại trang")
+            yield c
+
+    def back_to(campaign_id: int):
+        return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
+
+    @router.post("/{campaign_id:int}/pause")
+    def pause(request: Request, campaign_id: int):
+        """Worker kiểm tra trạng thái trước mỗi mail: dừng trong vài giây, mail đang gửi dở thì gửi nốt."""
+        with control(request, campaign_id, ("scheduled", "sending"), status="paused", status_note=None):
+            pass
+        return back_to(campaign_id)
+
+    @router.post("/{campaign_id:int}/resume")
+    def resume(request: Request, campaign_id: int):
+        """Xếp lại hàng chờ; worker gửi tiếp những người còn `pending` khi không có đợt nào đang gửi."""
+        # Giờ hẹn đã qua thì tính từ lúc bấm tiếp tục (luật "trễ quá 2 giờ" ở #15 không chặn lại ngay).
+        with control(request, campaign_id, ("paused",), status="scheduled", status_note=None,
+                     scheduled_at=func.greatest(table.c.scheduled_at, func.now())):
+            pass
+        return back_to(campaign_id)
+
+    @router.post("/{campaign_id:int}/cancel")
+    def cancel(request: Request, campaign_id: int):
+        """Người nhận chưa gửi → `cancelled`. Người worker đang giữ trong lô sẽ được worker chuyển sau."""
+        r = recipients_table
+        with control(request, campaign_id, ("scheduled", "sending", "paused"),
+                     status="cancelled", finished_at=func.now()) as c:
+            c.execute(r.update().where(r.c.campaign_id == campaign_id, r.c.status == "pending").values(status="cancelled"))
+        return back_to(campaign_id)
+
+    @router.post("/{campaign_id:int}/retry-failed")
+    def retry_failed(request: Request, campaign_id: int):
+        """`failed` → `pending` (thử lại từ đầu); email đã vào danh sách chặn thì bỏ qua."""
+        r, sup = recipients_table, suppressions_table
+        failed = (r.c.campaign_id == campaign_id, r.c.status == "failed")
+        with control(request, campaign_id, ("done", "paused"),
+                     status=case((table.c.status == "done", "scheduled"), else_=table.c.status),
+                     scheduled_at=func.coalesce(table.c.scheduled_at, func.now()), finished_at=None) as c:
+            blocked = c.execute(r.update().where(*failed, r.c.email.in_(select(sup.c.email)))
+                                .values(status="skipped", last_error="Trong danh sách chặn")).rowcount
+            retried = c.execute(r.update().where(*failed)
+                                .values(status="pending", attempts=0, next_attempt_at=None)).rowcount
+            c.execute(table.update().where(table.c.id == campaign_id).values(
+                failed=table.c.failed - blocked - retried, total=table.c.total - blocked))
+        return back_to(campaign_id)
 
     @router.post("/{campaign_id:int}/check")
     def recheck(request: Request, campaign_id: int, skip_sent: Annotated[str, Form()] = ""):

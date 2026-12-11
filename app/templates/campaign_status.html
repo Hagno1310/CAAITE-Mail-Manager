@@ -14,5 +14,20 @@
   {% if campaign.started_at %}<tr><th>Bắt đầu</th><td>{{ campaign.started_at | vn_datetime }}</td></tr>{% endif %}
   {% if campaign.finished_at %}<tr><th>Xong</th><td>{{ campaign.finished_at | vn_datetime }}</td></tr>{% endif %}
 </table>
-<p class="muted">Trang theo dõi chi tiết: #16. Tải lại trang để cập nhật số liệu.</p>
+<p>
+  {% if campaign.status in ("scheduled", "sending") %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/pause" style="display:inline"><button type="submit">Tạm dừng</button></form>
+  {% endif %}
+  {% if campaign.status == "paused" %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/resume" style="display:inline"><button type="submit">Tiếp tục</button></form>
+  {% endif %}
+  {% if campaign.failed and campaign.status in ("done", "paused") %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/retry-failed" style="display:inline"><button type="submit">Gửi lại mail lỗi ({{ campaign.failed }})</button></form>
+  {% endif %}
+  {% if campaign.status in ("scheduled", "sending", "paused") %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/cancel" style="display:inline"
+        onsubmit="return confirm('Huỷ đợt gửi? Người nhận chưa được gửi sẽ không nhận mail.')"><button type="submit">Huỷ đợt gửi</button></form>
+  {% endif %}
+</p>
+<p class="muted">Tạm dừng / huỷ có hiệu lực trong vài giây. Trang theo dõi chi tiết: #16. Tải lại trang để cập nhật số liệu.</p>
 {% endblock %}

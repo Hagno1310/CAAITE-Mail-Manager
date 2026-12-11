@@ -1,6 +1,7 @@
 """Xác nhận gửi + worker gửi (SPEC mục 4.2 — Bước 6, mục 6 — Worker; ADR 0002)."""
 
 import smtplib
+from typing import ClassVar
 
 import pytest
 
@@ -40,6 +41,12 @@ def launch(client, cid, count, reply_to="tuyensinh@ptitai.org"):
 def run_worker(client, ticks=20):
     for _ in range(ticks):
         worker.tick(client.app, sleep=lambda s: None)
+
+
+def time_passes(client, cid):
+    """Như đã tới giờ gửi lại."""
+    sql(client, "UPDATE campaign_recipients SET next_attempt_at = now() WHERE campaign_id = :c "
+                "AND next_attempt_at IS NOT NULL", c=cid)
 
 
 def status(client, cid):
@@ -162,6 +169,9 @@ def test_connection_lost_mid_batch_requeues_the_rest_and_reconnects(client):
     launch(client, cid, 3)
     client.app.state.smtp_factory = DropsOnce
     run_worker(client)
+    assert len(FakeSMTP.sent) == 2 and status(client, cid).status == "sending"  # người bị rớt chờ 30 giây
+    time_passes(client, cid)
+    run_worker(client)
     assert status(client, cid) == ("done", 3, 3, 0)
     assert len(FakeSMTP.sent) == 3
 
@@ -189,3 +199,105 @@ def test_cleared_reply_to_falls_back_to_default(client):
     launch(client, cid, 1, reply_to="")
     assert sql(client, "SELECT reply_to FROM campaigns WHERE id = :c", c=cid).scalar_one() \
         == (client.app.state.settings.mail_reply_to or None)
+
+
+class Fails(FakeSMTP):
+    """Lần lượt ném các lỗi trong `errors`, hết thì gửi bình thường."""
+
+    errors: ClassVar[list] = []
+
+    def send_message(self, msg):
+        if Fails.errors:
+            raise Fails.errors.pop(0)
+        super().send_message(msg)
+
+
+def attempts(client, cid):
+    return sql(client, "SELECT status, attempts, last_error FROM campaign_recipients WHERE campaign_id = :c", c=cid).one()
+
+
+def test_temporary_error_is_retried_after_30s_2min_10min_then_failed(client):
+    cid = draft_after_test_send(client, 1)
+    launch(client, cid, 1)
+    client.app.state.smtp_factory = Fails
+    Fails.errors = [smtplib.SMTPResponseException(451, b"Temporary failure")] * 4
+    delays = []
+    for _ in range(4):
+        run_worker(client, ticks=2)
+        delays.append(sql(client, "SELECT round(extract(epoch FROM next_attempt_at - now())) FROM campaign_recipients "
+                                  "WHERE campaign_id = :c", c=cid).scalar_one())
+        time_passes(client, cid)
+    assert [int(d) for d in delays[:3] if d is not None] == [30, 120, 600]
+    assert attempts(client, cid) == ("failed", 4, "451 Temporary failure")
+    assert status(client, cid) == ("done", 1, 0, 1)
+
+
+def test_ses_throttling_rests_60s_and_does_not_count_as_an_attempt(client):
+    cid = draft_after_test_send(client, 1)
+    launch(client, cid, 1)
+    client.app.state.smtp_factory = Fails
+    Fails.errors = [smtplib.SMTPResponseException(454, b"Throttling failure: Maximum sending rate exceeded.")]
+    run_worker(client, ticks=1)
+    assert attempts(client, cid).status == "pending" and attempts(client, cid).attempts == 0
+    run_worker(client, ticks=3)
+    assert FakeSMTP.sent == []  # còn trong 60 giây nghỉ
+    client.app.state.throttled_until = 0
+    run_worker(client)
+    assert status(client, cid) == ("done", 1, 1, 0)
+
+
+def clicking_after_first_mail(client, cid, action):
+    class ClicksAfterFirst(FakeSMTP):
+        def send_message(self, msg):
+            super().send_message(msg)
+            if len(FakeSMTP.sent) == 1:  # người dùng bấm nút trong lúc worker đang gửi lô
+                assert client.post(f"/campaigns/{cid}/{action}").status_code == 303
+
+    return ClicksAfterFirst
+
+
+def test_pause_takes_effect_before_next_mail_and_resume_continues(client):
+    cid = draft_after_test_send(client, 3)
+    launch(client, cid, 3)
+    client.app.state.smtp_factory = clicking_after_first_mail(client, cid, "pause")
+    run_worker(client)
+    assert len(FakeSMTP.sent) == 1 and status(client, cid).status == "paused"
+    assert recipient_statuses(client, cid) == {"sent": 1, "pending": 2}
+    client.app.state.smtp_factory = FakeSMTP
+    assert client.post(f"/campaigns/{cid}/resume").status_code == 303
+    run_worker(client)
+    assert status(client, cid) == ("done", 3, 3, 0)
+
+
+def test_cancel_marks_unsent_recipients_cancelled(client):
+    cid = draft_after_test_send(client, 3)
+    launch(client, cid, 3)
+    client.app.state.smtp_factory = clicking_after_first_mail(client, cid, "cancel")
+    run_worker(client)
+    assert recipient_statuses(client, cid) == {"sent": 1, "cancelled": 2}
+    assert status(client, cid).status == "cancelled"
+
+
+def test_cancel_route_before_sending(client):
+    cid = draft_after_test_send(client, 2)
+    launch(client, cid, 2)
+    assert client.post(f"/campaigns/{cid}/cancel").status_code == 303
+    run_worker(client)
+    assert FakeSMTP.sent == [] and recipient_statuses(client, cid) == {"cancelled": 2}
+    assert client.post(f"/campaigns/{cid}/cancel").status_code == 409
+
+
+def test_retry_failed_requeues_failed_but_skips_suppressed(client):
+    cid = draft_after_test_send(client, 3)
+    launch(client, cid, 3)
+    client.app.state.smtp_factory = Fails
+    Fails.errors = [smtplib.SMTPResponseException(554, b"Rejected")] * 2
+    run_worker(client)
+    assert status(client, cid) == ("done", 3, 1, 2)
+    sql(client, "INSERT INTO suppressions (email, reason) VALUES ('sv1@stu.ptit.edu.vn', 'bounce')")
+    page = client.get(f"/campaigns/{cid}").text
+    assert "Gửi lại mail lỗi (2)" in page
+    assert client.post(f"/campaigns/{cid}/retry-failed").status_code == 303
+    assert recipient_statuses(client, cid) == {"sent": 1, "pending": 1, "skipped": 1}
+    run_worker(client)
+    assert status(client, cid) == ("done", 2, 2, 0)

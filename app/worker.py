@@ -2,15 +2,16 @@
 
 Mỗi `tick` chạy đồng bộ trong thread: đưa đợt gửi `scheduled` đến giờ lên `sending` (mỗi lúc một đợt),
 lấy một lô người nhận `pending`, gửi qua một kết nối SMTP, rồi chốt `done` khi hết người.
-Tự gửi lại lỗi tạm thời, tạm dừng/huỷ: #14. Hẹn giờ: #15.
+Lỗi tạm thời tự gửi lại (30s → 2 phút → 10 phút); tạm dừng/huỷ có hiệu lực trước mail kế tiếp. Hẹn giờ: #15.
 """
 
 import asyncio
 import logging
 import threading
 import time
+from datetime import timedelta
 
-from sqlalchemy import Engine, func, select, text, update
+from sqlalchemy import Engine, case, func, select, text, update
 
 from app import mailer, unsubscribe
 from app.campaigns import render_recipient
@@ -21,6 +22,7 @@ from app.render import MissingValues, TemplateError
 log = logging.getLogger("mailtools.worker")
 BATCH = 50
 POLL_SECONDS = 2
+THROTTLE_SECONDS = 60
 
 
 def recover(engine: Engine) -> None:
@@ -50,8 +52,9 @@ def _claim(c, campaign_id: int, limit: int) -> list:
     return c.execute(text("""
         UPDATE campaign_recipients SET status = 'sending'
         WHERE id IN (SELECT id FROM campaign_recipients WHERE campaign_id = :c AND status = 'pending'
+                       AND (next_attempt_at IS NULL OR next_attempt_at <= now())
                      ORDER BY row_number LIMIT :n FOR UPDATE SKIP LOCKED)
-        RETURNING id, email, data, row_number
+        RETURNING id, email, data, row_number, attempts
     """), {"c": campaign_id, "n": limit}).all()  # RETURNING không giữ thứ tự → sắp lại bên dưới
 
 
@@ -63,20 +66,50 @@ def _finish_if_empty(c, campaign_id: int) -> None:
                   .values(status="done", finished_at=func.now()))
 
 
-def _record(engine: Engine, campaign_id: int, recipient_id: int, error: str | None) -> None:
+def _back_to_queue(campaign_id: int):
+    """Trạng thái cho người nhận chưa gửi xong: `cancelled` nếu đợt gửi đã bị huỷ (đọc trong cùng câu lệnh), không thì `pending`."""
+    cancelled = select(campaigns.c.status).where(campaigns.c.id == campaign_id).scalar_subquery() == "cancelled"
+    return case((cancelled, "cancelled"), else_="pending")
+
+
+def _pause(engine: Engine, campaign_id: int, note: str) -> None:
+    """Chỉ tạm dừng đợt đang gửi — không ghi đè lệnh huỷ người dùng vừa bấm."""
+    with engine.begin() as c:
+        c.execute(update(campaigns).where(campaigns.c.id == campaign_id, campaigns.c.status == "sending")
+                  .values(status="paused", status_note=note))
+    log.error("Đợt gửi #%s tạm dừng: %s", campaign_id, note)
+
+
+def _record(engine: Engine, campaign_id: int, rec, error: mailer.MailError | Exception | None) -> None:
+    """Ghi kết quả một mail. Lỗi tạm thời còn lượt → `pending` kèm `next_attempt_at`; hết lượt / lỗi 5xx → `failed`."""
+    r, camp = recipients, campaigns
+    mine = (r.c.id == rec.id, r.c.status == "sending")
     with engine.begin() as c:
         if error is None:
-            c.execute(update(recipients).where(recipients.c.id == recipient_id)
-                      .values(status="sent", sent_at=func.now(), attempts=recipients.c.attempts + 1, last_error=None))
-            c.execute(update(campaigns).where(campaigns.c.id == campaign_id).values(sent=campaigns.c.sent + 1))
-        else:
-            c.execute(update(recipients).where(recipients.c.id == recipient_id)
-                      .values(status="failed", attempts=recipients.c.attempts + 1, last_error=error))
-            c.execute(update(campaigns).where(campaigns.c.id == campaign_id).values(failed=campaigns.c.failed + 1))
+            if c.execute(update(r).where(*mine).values(status="sent", sent_at=func.now(), attempts=rec.attempts + 1,
+                                                       last_error=None, next_attempt_at=None)).rowcount:
+                c.execute(update(camp).where(camp.c.id == campaign_id).values(sent=camp.c.sent + 1))
+            return
+        delay = mailer.retry_delay(rec.attempts + 1) if getattr(error, "kind", "fail") == "retry" else None
+        if delay is not None:
+            c.execute(update(r).where(*mine).values(
+                status=_back_to_queue(campaign_id), attempts=rec.attempts + 1, last_error=str(error),
+                next_attempt_at=func.now() + timedelta(seconds=delay)))
+            return
+        if c.execute(update(r).where(*mine).values(status="failed", attempts=rec.attempts + 1,
+                                                   last_error=str(error))).rowcount:
+            c.execute(update(camp).where(camp.c.id == campaign_id).values(failed=camp.c.failed + 1))
+
+
+def _campaign_status(engine: Engine, campaign_id: int) -> str:
+    with engine.connect() as c:
+        return c.execute(select(campaigns.c.status).where(campaigns.c.id == campaign_id)).scalar_one()
 
 
 def tick(app, sleep=time.sleep, limit: int = BATCH, stop: threading.Event | None = None) -> None:
     engine, settings = app.state.engine, app.state.settings
+    if getattr(app.state, "throttled_until", 0) > time.time():  # SES báo vượt tốc độ: nghỉ
+        return
     with engine.begin() as c:
         _start_next(c, settings.app_env)
         campaign = c.execute(select(campaigns).where(campaigns.c.status == "sending",
@@ -101,6 +134,8 @@ def tick(app, sleep=time.sleep, limit: int = BATCH, stop: threading.Event | None
     try:
         with mailer.connect(settings, app.state.smtp_factory) as conn:
             while todo and not (stop and stop.is_set()):
+                if _campaign_status(engine, campaign["id"]) != "sending":  # tạm dừng / huỷ: dừng trước mail kế tiếp
+                    break
                 rec = todo[0]
                 url = unsubscribe.url_for(settings.app_base_url, rec.email, settings.secret_key)
                 try:
@@ -109,27 +144,40 @@ def tick(app, sleep=time.sleep, limit: int = BATCH, stop: threading.Event | None
                                                unsubscribe_url=url, settings=settings)
                     conn.send(msg)
                     error = None
-                except mailer.Disconnected:
-                    log.warning("Đợt gửi #%s: mất kết nối SMTP, kết nối lại ở tick sau", campaign["id"])
-                    break  # người này và phần còn lại về pending ở finally; tick sau kết nối lại
-                except (mailer.MailError, MissingValues, TemplateError) as e:
-                    error = str(e)
-                _record(engine, campaign["id"], rec.id, error)
+                except mailer.MailError as e:
+                    if e.kind == "throttle":  # không tính là một lần thử: người này về hàng đợi, worker nghỉ
+                        _throttle(app, e)
+                        break
+                    if e.kind == "quota":
+                        _pause(engine, campaign["id"], f"SES hết hạn mức gửi trong 24 giờ: {e}")
+                        break
+                    error = e
+                except (MissingValues, TemplateError) as e:
+                    error = e
+                _record(engine, campaign["id"], rec, error)
                 todo.pop(0)
+                if isinstance(error, mailer.Disconnected):
+                    log.warning("Đợt gửi #%s: mất kết nối SMTP, kết nối lại ở tick sau", campaign["id"])
+                    break  # phần còn lại về pending ở finally; tick sau kết nối lại
                 sleep(1 / max(settings.send_rate_per_sec, 1))
         with engine.begin() as c:
             _finish_if_empty(c, campaign["id"])
     except mailer.ConnectError as e:
-        # Không kết nối được SMTP: tạm dừng cả đợt, người nhận giữ `pending` để gửi tiếp khi người dùng cho chạy lại.
-        with engine.begin() as c:
-            c.execute(update(campaigns).where(campaigns.c.id == campaign["id"])
-                      .values(status="paused", status_note=f"Lỗi kết nối SMTP: {e}"))
-        log.error("Đợt gửi #%s tạm dừng: %s", campaign["id"], e)
+        if e.kind == "throttle":
+            _throttle(app, e)
+        else:  # không kết nối được SMTP: tạm dừng cả đợt, người nhận giữ `pending` tới khi người dùng cho chạy lại
+            _pause(engine, campaign["id"], f"Lỗi kết nối SMTP: {e}")
     finally:
-        if todo:  # dừng giữa lô (lỗi kết nối, tắt app): trả người chưa gửi về hàng đợi
+        if todo:  # dừng giữa lô (tạm dừng, huỷ, lỗi kết nối, tắt app): trả người chưa gửi về hàng đợi
             with engine.begin() as c:
                 c.execute(update(recipients).where(recipients.c.id.in_([r.id for r in todo]),
-                                                   recipients.c.status == "sending").values(status="pending"))
+                                                   recipients.c.status == "sending")
+                          .values(status=_back_to_queue(campaign["id"])))
+
+
+def _throttle(app, e: Exception) -> None:
+    app.state.throttled_until = time.time() + THROTTLE_SECONDS
+    log.warning("SES throttling, nghỉ %s giây: %s", THROTTLE_SECONDS, e)
 
 
 async def run(app, stop: threading.Event) -> None:

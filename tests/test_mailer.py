@@ -112,3 +112,53 @@ def test_bad_mail_from_is_a_mail_error_not_a_crash():
     with pytest.raises(mailer.MailError, match="Không tạo được mail"):
         mailer.build_message(MAIL, to="a@ptit.edu.vn", campaign_id=1, reply_to="x@y.z\r\nBcc: evil@x.com",
                              unsubscribe_url=UNSUB, settings=settings("prod"))
+
+
+@pytest.mark.parametrize("error, kind", [
+    (smtplib.SMTPResponseException(421, b"Service not available"), "retry"),
+    (smtplib.SMTPResponseException(451, b"Temporary local problem"), "retry"),
+    (smtplib.SMTPServerDisconnected("Connection unexpectedly closed"), "retry"),
+    (TimeoutError("timed out"), "retry"),
+    (smtplib.SMTPResponseException(554, b"Message rejected"), "fail"),
+    (smtplib.SMTPResponseException(454, b"Throttling failure: Maximum sending rate exceeded."), "throttle"),
+])
+def test_send_errors_are_classified(error, kind):
+    class Raises(FakeSMTP):
+        def send_message(self, msg):
+            raise error
+
+    msg = mailer.build_message(MAIL, to=BASE_ENV["DEV_MAIL_REDIRECT"], campaign_id=1, reply_to="",
+                               unsubscribe_url=UNSUB, settings=settings("dev"))
+    with pytest.raises(mailer.MailError) as caught, mailer.connect(settings("dev"), Raises) as conn:
+        conn.send(msg)
+    assert caught.value.kind == kind
+
+
+@pytest.mark.parametrize("attempts, delay", [(1, 30), (2, 120), (3, 600), (4, None)])
+def test_retry_schedule_is_30s_2min_10min_then_give_up(attempts, delay):
+    assert mailer.retry_delay(attempts) == delay
+
+
+@pytest.mark.parametrize("code, kind", [(451, "retry"), (550, "fail")])
+def test_refusal_at_rcpt_is_classified_by_its_code(code, kind):
+    class Refuses(FakeSMTP):
+        def send_message(self, msg):
+            raise smtplib.SMTPRecipientsRefused({"a@x.vn": (code, b"refused")})
+
+    msg = mailer.build_message(MAIL, to=BASE_ENV["DEV_MAIL_REDIRECT"], campaign_id=1, reply_to="",
+                               unsubscribe_url=UNSUB, settings=settings("dev"))
+    with pytest.raises(mailer.MailError) as caught, mailer.connect(settings("dev"), Refuses) as conn:
+        conn.send(msg)
+    assert caught.value.kind == kind
+
+
+def test_daily_quota_is_its_own_kind():
+    class Quota(FakeSMTP):
+        def send_message(self, msg):
+            raise smtplib.SMTPResponseException(454, b"Throttling failure: Daily message quota exceeded.")
+
+    msg = mailer.build_message(MAIL, to=BASE_ENV["DEV_MAIL_REDIRECT"], campaign_id=1, reply_to="",
+                               unsubscribe_url=UNSUB, settings=settings("dev"))
+    with pytest.raises(mailer.MailError) as caught, mailer.connect(settings("dev"), Quota) as conn:
+        conn.send(msg)
+    assert caught.value.kind == "quota"

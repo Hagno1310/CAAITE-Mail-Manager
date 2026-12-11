@@ -17,7 +17,44 @@ SMTP_TIMEOUT = 30
 
 
 class MailError(Exception):
-    """Gửi không được; thông điệp là lỗi SMTP nguyên văn."""
+    """Gửi không được; thông điệp là lỗi SMTP nguyên văn.
+
+    `kind` (SPEC mục 6 — Gửi lại & phân loại lỗi): "retry" (4xx, timeout, mất kết nối), "fail" (5xx),
+    "throttle" (SES báo vượt tốc độ: nghỉ 60 giây, không tính là một lần thử).
+    """
+
+    kind = "fail"
+
+    def __init__(self, message: str, kind: str | None = None):
+        super().__init__(message)
+        if kind:
+            self.kind = kind
+
+
+RETRY_DELAYS = (30, 120, 600)  # giây: gửi lại tối đa 3 lần
+
+
+def retry_delay(attempts: int) -> int | None:
+    """Đã thử `attempts` lần và lỗi tạm thời → chờ bao lâu rồi thử lại; None = hết lượt, đánh `failed`."""
+    return RETRY_DELAYS[attempts - 1] if 1 <= attempts <= len(RETRY_DELAYS) else None
+
+
+def _kind_of(code: int, message: bytes | str) -> str:
+    text = message.decode(errors="replace") if isinstance(message, bytes) else str(message)
+    if "Daily message quota exceeded" in text:  # SES hết hạn mức 24 giờ: tạm dừng đợt gửi, người dùng tự cho chạy lại
+        return "quota"
+    if "Throttling" in text or "Maximum sending rate exceeded" in text:
+        return "throttle"
+    return "retry" if 400 <= code < 500 else "fail"
+
+
+def _kind(e: Exception) -> str:
+    if isinstance(e, smtplib.SMTPResponseException):
+        return _kind_of(e.smtp_code, e.smtp_error)
+    if isinstance(e, smtplib.SMTPRecipientsRefused):  # từ chối ở bước RCPT TO: mã nằm trong e.recipients
+        code, message = next(iter(e.recipients.values()), (550, b""))
+        return _kind_of(code, message)
+    return "retry"  # mất kết nối, timeout, lỗi socket
 
 
 def build_message(mail: RenderedMail, *, to: str, campaign_id: int, reply_to: str, unsubscribe_url: str,
@@ -56,6 +93,8 @@ class ConnectError(MailError):
 class Disconnected(MailError):
     """Mất kết nối giữa chừng: mail chưa chắc đã gửi, kết nối lại rồi gửi tiếp."""
 
+    kind = "retry"
+
 
 def _smtp_error(e: Exception) -> str:
     if isinstance(e, smtplib.SMTPResponseException):
@@ -77,7 +116,7 @@ class Connection:
         except smtplib.SMTPServerDisconnected as e:
             raise Disconnected(_smtp_error(e)) from None
         except smtplib.SMTPException as e:  # lớp con của OSError: bắt trước OSError
-            raise MailError(_smtp_error(e)) from None
+            raise MailError(_smtp_error(e), _kind(e)) from None
         except OSError as e:  # socket timeout, reset…
             raise Disconnected(_smtp_error(e)) from None
 
@@ -88,13 +127,13 @@ def connect(settings: Settings, smtp_factory=smtplib.SMTP):
     try:
         smtp = smtp_factory(settings.smtp_host, settings.smtp_port, timeout=SMTP_TIMEOUT)
     except (smtplib.SMTPException, OSError) as e:
-        raise ConnectError(_smtp_error(e)) from None
+        raise ConnectError(_smtp_error(e), _kind(e)) from None
     try:
         smtp.starttls(context=ssl.create_default_context())  # kiểm tra chứng chỉ: không lộ SMTP_PASS
         smtp.login(settings.smtp_user, settings.smtp_pass)
     except (smtplib.SMTPException, OSError) as e:
         smtp.close()
-        raise ConnectError(_smtp_error(e)) from None
+        raise ConnectError(_smtp_error(e), _kind(e)) from None
     try:
         yield Connection(smtp, settings)
     finally:
