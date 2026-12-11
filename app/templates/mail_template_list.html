@@ -11,12 +11,13 @@
 {% if rows %}
 <div class="table-wrap">
 <table class="list">
-  <thead><tr><th>Tên</th><th>Tiêu đề</th><th>Người tạo</th><th>Sửa lần cuối</th><th></th></tr></thead>
+  <thead><tr><th>Tên</th><th>Tiêu đề</th><th>Kiểu</th><th>Người tạo</th><th>Sửa lần cuối</th><th></th></tr></thead>
   <tbody>
   {% for r in rows %}
     <tr>
       <td><a href="/templates/{{ r.id }}">{{ r.name }}</a></td>
       <td>{{ r.subject }}</td>
+      <td><span class="badge{{ ' badge-scheduled' if r.layout is not none }}">{{ "Bố cục chuẩn" if r.layout is not none else "HTML tự viết" }}</span></td>
       <td>{{ r.created_by or "" }}</td>
       <td>{{ r.updated_at | vn_datetime }}</td>
       <td>{{ ui.action("/templates/%d/%s" % (r.id, "restore" if archived else "archive"), "Khôi phục" if archived else "Lưu trữ", small=True) }}</td>

@@ -108,8 +108,8 @@ def test_preview_renders_sample_values_for_each_variable(signed_in_client):
     r = preview(signed_in_client, "Khoá {{ten_khoa}}", GOOD)
     assert r.status_code == 200
     data = r.json()
-    assert "Chào «ho_ten»" in data["html"]
-    assert data["subject"] == "Khoá «ten_khoa»"
+    assert "Chào Nguyễn Văn An" in data["html"]
+    assert data["subject"] == "Khoá Học máy cơ bản"
     assert data["variables"] == ["ho_ten", "ten_khoa", "unsubscribe_url"]
     assert data["errors"] == []
 

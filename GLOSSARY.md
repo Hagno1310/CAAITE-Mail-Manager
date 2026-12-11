@@ -24,6 +24,10 @@ Tên dễ hiểu sinh ở một chỗ: `app/mapping.py` → `label()` (filter Ji
 Nội dung HTML và tiêu đề có chứa biến, dùng lại được cho nhiều đợt gửi.
 _Avoid_: mẫu, form
 
+**Mẫu bố cục chuẩn** (`template.layout`):
+Mẫu mail nhân viên tạo bằng cách điền ô (tiêu đề lớn, lời chào, đoạn giới thiệu, nút, đoạn kết, chữ ký); hệ thống dựng HTML email đúng thương hiệu, thẻ khoá học tự lấy từ Moodle. Mẫu không có `layout` là **HTML tự viết**.
+_Avoid_: template builder, mẫu kéo thả
+
 **Biến** (`variable`):
 Một chỗ trống `{{ten_bien}}` trong mẫu mail, được thay bằng giá trị riêng cho từng người nhận.
 _Avoid_: trường, placeholder, field

@@ -11,6 +11,7 @@ templates = Table(
     Column("subject", Text, nullable=False),
     Column("html", Text, nullable=False),
     Column("last_mapping", JSON),
+    Column("layout", JSON),  # mẫu bố cục chuẩn: các ô đã điền; NULL = HTML tự viết
     Column("archived_at", DateTime(timezone=True)),
     Column("created_by", Text),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),

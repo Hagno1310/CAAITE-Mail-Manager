@@ -11,7 +11,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from sqlalchemy import Engine, func, select
 
-from app import render
+from app import email_layout, mapping, render
 from app.auth import CurrentUser
 from app.db import templates as mail_templates_table
 
@@ -115,16 +115,50 @@ class TemplateForm:
 
 
 async def read_template_form(
+    request: Request,
     name: Annotated[str, Form()] = "", subject: Annotated[str, Form()] = "", html: Annotated[str, Form()] = "",
-    file: Annotated[UploadFile | None, File()] = None,
+    file: Annotated[UploadFile | None, File()] = None, kind: Annotated[str, Form()] = "html",
 ) -> TemplateForm:
-    upload_error = None
-    if file is not None and file.filename:
+    """`kind=layout`: mẫu bố cục chuẩn — HTML dựng từ các ô `layout_*` (#24); còn lại: HTML tự viết."""
+    upload_error, layout = None, None
+    if kind == "layout":
+        form = await request.form()
+        layout = {k: str(form.get(f"layout_{k}", "")).strip() for k in email_layout.TEXT_FIELDS}
+        layout.update({k: form.get(f"layout_{k}") == "1" for k in email_layout.SWITCHES})
+        html = email_layout.build_html(layout, request.app.state.settings.app_base_url)
+    elif file is not None and file.filename:
         try:
             html = (await file.read()).decode("utf-8-sig")
         except UnicodeDecodeError:
             upload_error = "File HTML phải mã hoá UTF-8 (khi lưu file, chọn UTF-8)"
-    return TemplateForm({"name": name.strip(), "subject": subject.strip(), "html": html}, upload_error)
+    return TemplateForm({"name": name.strip(), "subject": subject.strip(), "html": html, "layout": layout}, upload_error)
+
+
+# Dữ liệu mẫu cho xem trước: người dùng non-tech thấy mail "thật", không thấy «ten_bien».
+SAMPLE = {
+    "ho_ten": "Nguyễn Văn An", "ten": "An", "course_fullname": "Học máy cơ bản", "ten_khoa": "Học máy cơ bản",
+    "course_shortname": "ML101", "course_startdate": "02/03/2027", "course_enddate": "24/04/2027",
+    "course_category": "Trí tuệ nhân tạo", "course_url": "#",
+    "course_summary": "Khoá học nhập môn học máy: hồi quy, phân loại, đánh giá mô hình — có bài tập thực hành.",
+    "course_image_url": "data:image/svg+xml;utf8," + "<svg xmlns='http://www.w3.org/2000/svg' width='600' height='240'>"
+    "<rect width='100%' height='100%' fill='%23e8eefa'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' "
+    "font-family='Arial' font-size='22' fill='%230f47ad'>Ảnh khoá học</text></svg>",
+}
+
+
+def sample_value(name: str) -> str:
+    return SAMPLE.get(name) or f"«{mapping.label(name)}»"
+
+
+def make_preview(subject: str, html: str, layout: dict | None, base_url: str) -> dict:
+    """Mail mẫu (tiêu đề, HTML) + kết quả kiểm tra. Mẫu lỗi thì trả HTML gốc kèm lỗi."""
+    if layout is not None:
+        html = email_layout.build_html({**email_layout.DEFAULTS, **layout}, base_url)
+    check = check_template(subject, html)
+    if not check.errors:
+        mail = render.render_mail(subject, html, {v: sample_value(v) for v in check.variables}, unsubscribe_url="#")
+        subject, html = mail.subject, mail.html
+    return {"subject": subject, "html": html, **asdict(check)}
 
 
 TemplateFormData = Annotated[TemplateForm, Depends(read_template_form)]
@@ -135,7 +169,10 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
     table = mail_templates_table
 
     def form_page(request: Request, values: dict, check: TemplateCheck, status: int = 200):
-        return templates.TemplateResponse(request, "mail_template_form.html", {"tpl": values, "check": check}, status_code=status)
+        preview = make_preview(values["subject"], values["html"], values.get("layout"),
+                               request.app.state.settings.app_base_url)
+        context = {"tpl": values, "check": check, "preview_html": preview["html"]}
+        return templates.TemplateResponse(request, "mail_template_form.html", context, status_code=status)
 
     def validate(form: TemplateForm) -> TemplateCheck:
         check = check_template(form.values["subject"], form.values["html"])
@@ -151,23 +188,20 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         return templates.TemplateResponse(request, "mail_template_list.html", {"rows": rows, "archived": archived})
 
     @router.get("/new")
-    def new(request: Request):
-        return form_page(request, {"name": "", "subject": "", "html": ""}, TemplateCheck())
+    def new(request: Request, kind: str = "layout"):
+        """Mẫu mới mặc định là bố cục chuẩn; `?kind=html` để tự viết HTML."""
+        layout = dict(email_layout.DEFAULTS) if kind != "html" else None
+        return form_page(request, {"name": "", "subject": "", "html": "", "layout": layout}, TemplateCheck())
 
     class PreviewIn(BaseModel):
         subject: str = ""
         html: str = ""
+        layout: dict | None = None
 
     @router.post("/preview")
-    def preview(body: PreviewIn):
-        """Xem trước với dữ liệu mẫu: mỗi biến hiện «ten_bien». Mẫu lỗi thì trả HTML gốc kèm lỗi."""
-        check = check_template(body.subject, body.html)
-        subject, html = body.subject, body.html
-        if not check.errors:
-            sample = {v: f"«{v}»" for v in check.variables}
-            mail = render.render_mail(body.subject, body.html, sample, unsubscribe_url="#")
-            subject, html = mail.subject, mail.html
-        return {"subject": subject, "html": html, **asdict(check)}
+    def preview(request: Request, body: PreviewIn):
+        """Xem trước với dữ liệu mẫu (tên, khoá học giả)."""
+        return make_preview(body.subject, body.html, body.layout, request.app.state.settings.app_base_url)
 
     @router.post("")
     def create(request: Request, user: CurrentUser, form: TemplateFormData):
