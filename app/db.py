@@ -55,3 +55,21 @@ campaign_rows = Table(
     Column("row_number", Integer, primary_key=True),
     Column("data", JSON, nullable=False),
 )
+
+campaign_recipients = Table(
+    "campaign_recipients", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("campaign_id", Integer, nullable=False),
+    Column("email", Text, nullable=False),
+    Column("row_number", Integer),
+    Column("data", JSON, nullable=False),
+    Column("status", Text, nullable=False, server_default="pending"),
+)
+
+suppressions = Table(
+    "suppressions", metadata,
+    Column("email", Text, primary_key=True),
+    Column("reason", Text, nullable=False),
+    Column("detail", Text),
+    Column("created_at", DateTime(timezone=True), server_default=func.now()),
+)

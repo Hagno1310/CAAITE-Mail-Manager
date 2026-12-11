@@ -1,18 +1,21 @@
-"""Đợt gửi — wizard tạo đợt gửi nháp (SPEC mục 4.2): bước 1 mẫu mail, bước 2 khoá học, bước 3 người nhận, bước 4 map biến."""
+"""Đợt gửi — wizard tạo đợt gửi nháp (SPEC mục 4.2): bước 1 mẫu mail, bước 2 khoá học, bước 3 người nhận, bước 4 map biến,
+bước 5 kiểm tra danh sách người nhận."""
 
 from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from starlette.datastructures import UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Engine, case, func, null, select
 
-from app import course_images, mapping, moodle, recipients, render
+from app import checks, course_images, mapping, moodle, recipients, render
 from app.auth import CurrentUser
+from app.db import campaign_recipients as recipients_table
 from app.db import campaign_rows as campaign_rows_table
 from app.db import campaigns as campaigns_table
+from app.db import suppressions as suppressions_table
 from app.db import templates as mail_templates_table
 from app.mail_templates import get_template, list_templates
 
@@ -63,6 +66,60 @@ def mapping_inputs(template: dict, campaign: dict) -> tuple[list[str], list[str]
     return sorted(variables), campaign["upload_columns"] or [], sorted(snapshot["fields"]) if snapshot else []
 
 
+def check_recipients(conn, campaign: dict, mapping_: dict) -> tuple[checks.Report, dict[int, set[str]]]:
+    """Bước 5: (báo cáo kiểm tra, {id đợt gửi trước: email đã `sent` mail về cùng khoá học})."""
+    rows = campaign_rows_table
+    data = conn.execute(select(rows.c.row_number, rows.c.data).where(rows.c.campaign_id == campaign["id"])
+                        .order_by(rows.c.row_number)).all()
+    emails = {d.get(mapping_["email_column"], "").strip().lower() for _, d in data}
+    sup = suppressions_table
+    suppressed = set(conn.execute(select(sup.c.email).where(sup.c.email.in_(emails))).scalars())
+    report = checks.check_rows(data, mapping_, suppressed)
+    already: dict[int, set[str]] = {}
+    if campaign["course_id"] is not None and report.valid:
+        r, camp = recipients_table, campaigns_table
+        # Cùng môi trường: đợt gửi dev chỉ tới DEV_MAIL_REDIRECT, không tính là đã gửi thật.
+        query = (select(r.c.campaign_id, r.c.email).join(camp, camp.c.id == r.c.campaign_id)
+                 .where(camp.c.course_id == campaign["course_id"], camp.c.id != campaign["id"],
+                        camp.c.env == campaign["env"], r.c.status == "sent",
+                        r.c.email.in_([rec.email for rec in report.valid])))
+        for cid, email in conn.execute(query):
+            already.setdefault(cid, set()).add(email)
+    return report, already
+
+
+def recipient_statuses(report: checks.Report, already: dict[int, set[str]], skip_sent: bool) -> dict[str, str]:
+    """Người nhận cần có: email → `pending`, hoặc `skipped` nếu tick "Bỏ qua" và đã được gửi mail về khoá này."""
+    skip = set().union(*already.values()) if skip_sent else set()
+    return {rec.email: "skipped" if rec.email in skip else "pending" for rec in report.valid}
+
+
+def stored_statuses(conn, campaign_id: int) -> dict[str, str]:
+    r = recipients_table
+    return dict(conn.execute(select(r.c.email, r.c.status).where(r.c.campaign_id == campaign_id)).all())
+
+
+def save_recipients(conn, campaign_id: int, skip_sent: bool | None = None) -> None:
+    """Chạy lại kiểm tra rồi thay toàn bộ người nhận của nháp bằng các dòng hợp lệ.
+
+    Gọi trong transaction, sau update_draft (đã khoá dòng nháp) — đọc lại đợt gửi để không dùng bảng map/khoá học cũ.
+    `skip_sent=None`: giữ lựa chọn "Bỏ qua những người này" đang có.
+    """
+    campaign = conn.execute(select(campaigns_table).where(campaigns_table.c.id == campaign_id)).mappings().one()
+    if skip_sent is None:
+        skip_sent = "skipped" in stored_statuses(conn, campaign_id).values()
+    report, already = check_recipients(conn, campaign, campaign["mapping"])
+    statuses = recipient_statuses(report, already, skip_sent)
+    r = recipients_table
+    conn.execute(r.delete().where(r.c.campaign_id == campaign_id))
+    if report.valid:
+        conn.execute(r.insert(), [
+            {"campaign_id": campaign_id, "email": rec.email, "row_number": rec.row_number, "data": rec.data,
+             "status": statuses[rec.email]}
+            for rec in report.valid
+        ])
+
+
 def build_router(templates: Jinja2Templates) -> APIRouter:
     router = APIRouter(prefix="/campaigns")
     table = campaigns_table
@@ -93,8 +150,21 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             if mapping_form is None:  # đợt gửi đã map thì dùng lại, chưa thì lấy bảng map lần trước của mẫu mail
                 mapping_form = mapping.suggest(variables, columns, course_fields,
                                                campaign["mapping"] or template["last_mapping"])
+        report, already_sent, skip_sent, out_of_date = None, [], False, False
+        if campaign["wizard_step"] >= 5 and campaign["mapping"]:
+            with engine.connect() as c:
+                report, already = check_recipients(c, campaign, campaign["mapping"])
+                stored = stored_statuses(c, campaign["id"])
+            already_sent = sorted((cid, len(emails)) for cid, emails in already.items())
+            skip_sent = "skipped" in stored.values()
+            # Danh sách chặn / lịch sử gửi đổi sau lần kiểm tra → người nhận đã lưu không còn khớp, phải kiểm tra lại.
+            out_of_date = stored != recipient_statuses(report, already, skip_sent)
         context = {
             "campaign": campaign,
+            "report": report,
+            "already_sent": already_sent,
+            "skip_sent": skip_sent,
+            "out_of_date": out_of_date,
             "variables": variables,
             "course_fields": course_fields,
             "mapping": mapping_form,
@@ -213,6 +283,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
                          wizard_step=case((table.c.wizard_step >= 3, 4), else_=table.c.wizard_step),
                          upload_name=filename, upload_sheet=upload.sheet, upload_columns=upload.columns)
             c.execute(rows.delete().where(rows.c.campaign_id == campaign["id"]))
+            c.execute(recipients_table.delete().where(recipients_table.c.campaign_id == campaign["id"]))
             if upload.rows:
                 c.execute(rows.insert(), [
                     {"campaign_id": campaign["id"], "row_number": n, "data": data} for n, data in upload.rows
@@ -283,7 +354,28 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             update_draft(request, campaign_id, conn=c, mapping=result, wizard_step=func.greatest(table.c.wizard_step, 5))
             c.execute(mail_templates_table.update().where(mail_templates_table.c.id == template["id"])
                       .values(last_mapping=result))
+            save_recipients(c, campaign_id)  # SPEC: lưu map + chạy kiểm tra (bước 5)
         return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
+
+    @router.post("/{campaign_id:int}/check")
+    def recheck(request: Request, campaign_id: int, skip_sent: Annotated[str, Form()] = ""):
+        """Kiểm tra lại (danh sách chặn có thể đã đổi) + checkbox "Bỏ qua những người này"."""
+        campaign = draft_or_409(request, campaign_id)
+        if campaign["wizard_step"] >= 5 and campaign["mapping"]:
+            with request.app.state.engine.begin() as c:
+                update_draft(request, campaign_id, conn=c, wizard_step=table.c.wizard_step)  # khoá: vẫn là nháp
+                save_recipients(c, campaign_id, bool(skip_sent))
+        return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
+
+    @router.get("/{campaign_id:int}/errors.csv")
+    def errors_csv(request: Request, campaign_id: int):
+        campaign = get_campaign(request.app.state.engine, campaign_id)
+        if not campaign["mapping"]:
+            raise HTTPException(404, "Đợt gửi chưa map biến")
+        with request.app.state.engine.connect() as c:
+            report, _ = check_recipients(c, campaign, campaign["mapping"])
+        return Response(checks.errors_csv(report), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="loi-dot-gui-{campaign_id}.csv"'})
 
     @router.post("/{campaign_id:int}/delete")
     def delete(request: Request, campaign_id: int):

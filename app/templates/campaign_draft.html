@@ -158,4 +158,39 @@
   {% if campaign.wizard_step >= 5 %}<span class="muted">Đã lưu — bảng map cũng được nhớ cho lần sau dùng mẫu mail này.</span>{% endif %}</p>
 </form>
 {% endif %}
+
+{% if report %}
+{% set shown = 20 %}
+<h2>Bước 5: kiểm tra dữ liệu</h2>
+<p><strong>{{ report.summary }}</strong></p>
+{% if out_of_date %}<p class="error" role="alert">Kết quả kiểm tra đã thay đổi (danh sách chặn hoặc lịch sử gửi vừa đổi) — bấm "Kiểm tra lại" để cập nhật danh sách người nhận.</p>{% endif %}
+{% macro problem_list(title, lines) %}
+  {% if lines %}
+  <details class="card"{% if lines|length <= shown %} open{% endif %}><summary>{{ title }} ({{ lines|length }})</summary>
+    <ul>{% for line in lines[:shown] %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% if lines|length > shown %}<p class="muted">… và {{ lines|length - shown }} dòng nữa — xem trong file CSV.</p>{% endif %}
+  </details>
+  {% endif %}
+{% endmacro %}
+{% if report.blocked %}
+<div class="card error" role="alert">
+  <strong>Chưa sang được bước 6:</strong> bổ sung dữ liệu các dòng dưới đây trong Excel rồi upload lại.
+  <ul>{% for row, col, _ in report.missing[:shown] %}<li>dòng Excel số {{ row }} — thiếu cột "{{ col }}"</li>{% endfor %}</ul>
+  {% if report.missing|length > shown %}<p>… và {{ report.missing|length - shown }} ô trống nữa.</p>{% endif %}
+</div>
+{% endif %}
+{% if report.blocked or report.invalid or report.duplicates or report.suppressed %}
+<p><a href="/campaigns/{{ campaign.id }}/errors.csv">Tải CSV danh sách lỗi</a></p>
+{% endif %}
+{% for title, lines in report.problem_lists() %}{{ problem_list(title, lines) }}{% endfor %}
+<form method="post" action="/campaigns/{{ campaign.id }}/check" class="card">
+  {% if already_sent %}
+  <p><strong>Cảnh báo:</strong>
+  {% for cid, n in already_sent %}{{ n }} người đã được gửi mail về khoá này trong đợt #{{ cid }}{{ "; " if not loop.last }}{% endfor %}.</p>
+  <label><input type="checkbox" name="skip_sent" value="1" {{ "checked" if skip_sent }}> Bỏ qua những người này</label><br>
+  {% endif %}
+  <button type="submit">{{ "Lưu & kiểm tra lại" if already_sent else "Kiểm tra lại" }}</button>
+  <span class="muted">(chạy lại khi danh sách chặn thay đổi)</span>
+</form>
+{% endif %}
 {% endblock %}
