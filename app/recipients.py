@@ -4,6 +4,7 @@ import csv
 import io
 import re
 import secrets
+import threading
 import time
 import zipfile
 from dataclasses import dataclass
@@ -194,6 +195,7 @@ class PendingUploads:
     def __init__(self, clock=time.time):
         self.clock = clock
         self._items: dict[str, PendingFile] = {}
+        self._lock = threading.Lock()  # dùng chung giữa event loop và các thread xử lý upload
 
     def _prune(self) -> None:
         now = self.clock()
@@ -203,17 +205,20 @@ class PendingUploads:
 
     def put(self, campaign_id: int, filename: str, content: bytes, sheets: list | None = None) -> str:
         token = secrets.token_urlsafe(16)
-        self._items[token] = PendingFile(self.clock() + PENDING_SECONDS, campaign_id, filename, content, sheets or [])
-        self._prune()
+        with self._lock:
+            self._items[token] = PendingFile(self.clock() + PENDING_SECONDS, campaign_id, filename, content, sheets or [])
+            self._prune()
         return token
 
     def get(self, token: str, campaign_id: int) -> PendingFile | None:
         """Vẫn giữ file cho tới khi `discard` (đọc sheet lỗi thì người dùng chọn lại được)."""
-        self._prune()
-        item = self._items.get(token)
+        with self._lock:
+            self._prune()
+            item = self._items.get(token)
         if item is None or item.campaign_id != campaign_id:
             return None
         return item
 
     def discard(self, token: str) -> None:
-        self._items.pop(token, None)
+        with self._lock:
+            self._items.pop(token, None)

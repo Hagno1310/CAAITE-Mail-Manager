@@ -301,3 +301,17 @@ def test_retry_failed_requeues_failed_but_skips_suppressed(client):
     assert recipient_statuses(client, cid) == {"sent": 1, "pending": 1, "skipped": 1}
     run_worker(client)
     assert status(client, cid) == ("done", 2, 2, 0)
+
+
+def test_only_one_worker_can_hold_the_send_lock(client):
+    """Chạy nhầm 2 process: process thứ hai không lấy được khoá nên không gửi trùng (ADR 0002)."""
+    engine = client.app.state.engine
+    first = worker._single_worker_lock(engine)
+    try:
+        assert first is not None
+        assert worker._single_worker_lock(engine) is None
+    finally:
+        first.close()
+    second = worker._single_worker_lock(engine)
+    assert second is not None
+    second.close()

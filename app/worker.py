@@ -154,6 +154,7 @@ def tick(app, sleep=time.sleep, limit: int = BATCH, stop: threading.Event | None
                 if _campaign_status(engine, campaign["id"]) != "sending":  # tạm dừng / huỷ: dừng trước mail kế tiếp
                     break
                 rec = todo[0]
+                started = time.monotonic()
                 url = unsubscribe.url_for(settings.app_base_url, rec.email, settings.secret_key)
                 try:
                     msg = mailer.build_message(render_recipient(snapshot, content, rec.data, url), to=rec.email,
@@ -173,10 +174,11 @@ def tick(app, sleep=time.sleep, limit: int = BATCH, stop: threading.Event | None
                     error = e
                 _record(engine, campaign["id"], rec, error)
                 todo.pop(0)
+                spent = time.monotonic() - started
                 if isinstance(error, mailer.Disconnected):
                     log.warning("Đợt gửi #%s: mất kết nối SMTP, kết nối lại ở tick sau", campaign["id"])
                     break  # phần còn lại về pending ở finally; tick sau kết nối lại
-                sleep(1 / max(settings.send_rate_per_sec, 1))
+                sleep(max(0, 1 / max(settings.send_rate_per_sec, 1) - spent))  # đủ SEND_RATE_PER_SEC, không chậm hơn
         with engine.begin() as c:
             _finish_if_empty(c, campaign["id"])
     except mailer.ConnectError as e:
@@ -199,6 +201,37 @@ def _throttle(app, e: Exception) -> None:
 
 async def run(app, stop: threading.Event) -> None:
     """Vòng lặp trong lifespan: mỗi POLL_SECONDS chạy một tick trong thread (SQLAlchemy/smtplib là đồng bộ)."""
+    lock_conn = None
+    while lock_conn is None:  # DB chưa lên, hoặc process khác đang giữ khoá: thử lại, không bỏ cuộc
+        lock_conn = await asyncio.to_thread(_single_worker_lock, app.state.engine)
+        if lock_conn is None and await asyncio.to_thread(stop.wait, LOCK_RETRY_SECONDS):
+            return
+    try:
+        await _loop(app, stop)
+    finally:
+        await asyncio.to_thread(lock_conn.close)
+
+
+LOCK_RETRY_SECONDS = 30
+WORKER_LOCK_KEY = 4_190_313  # khoá advisory Postgres: chỉ một worker gửi mail trên cả database
+
+
+def _single_worker_lock(engine: Engine):
+    """Giữ một kết nối có pg_advisory_lock suốt đời worker; process thứ hai không lấy được thì không gửi."""
+    try:
+        conn = engine.connect()
+    except Exception:
+        log.exception("Worker: chưa kết nối được DB để lấy khoá gửi mail")
+        return None
+    if conn.execute(select(func.pg_try_advisory_lock(WORKER_LOCK_KEY))).scalar():
+        conn.commit()
+        return conn
+    conn.close()
+    log.warning("Worker: process khác đang giữ khoá gửi mail — process này chờ (ADR 0002: chỉ chạy 1 process)")
+    return None
+
+
+async def _loop(app, stop: threading.Event) -> None:
     recovered = False
     while not stop.is_set():
         try:

@@ -11,9 +11,21 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import Engine, case, func, null, select
+from sqlalchemy import (
+    ARRAY,
+    BindParameter,
+    Engine,
+    Text,
+    any_,
+    bindparam,
+    case,
+    func,
+    null,
+    select,
+)
 from starlette.datastructures import UploadFile
 
 from app import (
@@ -85,6 +97,10 @@ def mapping_inputs(template: dict, campaign: dict) -> tuple[list[str], list[str]
     return sorted(variables), campaign["upload_columns"] or [], course_fields
 
 
+def email_array(emails) -> BindParameter:
+    return bindparam(None, list(emails), type_=ARRAY(Text))
+
+
 def check_recipients(conn, campaign: dict, mapping_: dict) -> tuple[checks.Report, dict[int, set[str]]]:
     """Bước 5: (báo cáo kiểm tra, {id đợt gửi trước: email đã `sent` mail về cùng khoá học})."""
     rows = campaign_rows_table
@@ -92,7 +108,8 @@ def check_recipients(conn, campaign: dict, mapping_: dict) -> tuple[checks.Repor
                         .order_by(rows.c.row_number)).all()
     emails = {d.get(mapping_["email_column"], "").strip().lower() for _, d in data}
     sup = suppressions_table
-    suppressed = set(conn.execute(select(sup.c.email).where(sup.c.email.in_(emails))).scalars())
+    # Một tham số mảng thay vì IN (...) 10.000 tham số (Postgres giới hạn 65.535 tham số mỗi câu lệnh).
+    suppressed = set(conn.execute(select(sup.c.email).where(sup.c.email == any_(email_array(emails)))).scalars())
     tpl = mail_templates_table
     subject, html = conn.execute(select(tpl.c.subject, tpl.c.html).where(tpl.c.id == campaign["template_id"])).one()
     current = render.find_variables(subject, html)  # biến đã bỏ khỏi mẫu mail không còn bắt buộc có dữ liệu
@@ -105,7 +122,7 @@ def check_recipients(conn, campaign: dict, mapping_: dict) -> tuple[checks.Repor
         query = (select(r.c.campaign_id, r.c.email).join(camp, camp.c.id == r.c.campaign_id)
                  .where(camp.c.course_id == campaign["course_id"], camp.c.id != campaign["id"],
                         camp.c.env == campaign["env"], r.c.status == "sent",
-                        r.c.email.in_([rec.email for rec in report.valid])))
+                        r.c.email == any_(email_array([rec.email for rec in report.valid]))))
         for cid, email in conn.execute(query):
             already.setdefault(cid, set()).add(email)
     return report, already
@@ -438,7 +455,8 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         if not isinstance(file, UploadFile):
             return back_to_step3(request, campaign_id, "Chưa chọn file")
         content = await file.read(recipients.MAX_BYTES + 1)
-        return read_and_save(request, campaign, file.filename or "", content)
+        # Đọc Excel 10 MB mất vài giây: chạy ngoài event loop, không làm đứng app của người khác.
+        return await run_in_threadpool(read_and_save, request, campaign, file.filename or "", content)
 
     @router.post("/{campaign_id:int}/upload/sheet")
     def choose_sheet(request: Request, campaign_id: int, token: Annotated[str, Form()], sheet: Annotated[str, Form()]):
@@ -468,11 +486,16 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         result, errors = mapping.from_form(await request.form(), *mapping_inputs(template, campaign))
         if errors:
             return draft_page(request, campaign, 4, error="; ".join(errors), status=400, mapping_form=result)
-        with engine.begin() as c:
-            update_draft(request, campaign_id, conn=c, mapping=result, wizard_step=func.greatest(table.c.wizard_step, 5))
-            c.execute(mail_templates_table.update().where(mail_templates_table.c.id == template["id"])
-                      .values(last_mapping=result))
-            save_recipients(c, campaign_id)  # SPEC: lưu map + chạy kiểm tra (bước 5)
+
+        def save():  # kiểm tra 10.000 dòng ~1 giây: chạy ngoài event loop
+            with engine.begin() as c:
+                update_draft(request, campaign_id, conn=c, mapping=result,
+                             wizard_step=func.greatest(table.c.wizard_step, 5))
+                c.execute(mail_templates_table.update().where(mail_templates_table.c.id == template["id"])
+                          .values(last_mapping=result))
+                save_recipients(c, campaign_id)  # SPEC: lưu map + chạy kiểm tra (bước 5)
+
+        await run_in_threadpool(save)
         return RedirectResponse(f"/campaigns/{campaign_id}?step=5", status_code=303)
 
     @router.post("/{campaign_id:int}/test")
