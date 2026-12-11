@@ -6,6 +6,12 @@
 {% if course %}<p>Khoá học: <strong>{{ course.course_fullname }}</strong></p>{% endif %}
 {% set labels = {"scheduled": "Đang chờ gửi", "sending": "Đang gửi", "paused": "Tạm dừng", "done": "Đã gửi xong", "cancelled": "Đã huỷ"} %}
 <p><strong>{{ labels.get(campaign.status, campaign.status) }}</strong>{% if campaign.env == "dev" %} <span class="muted">(chế độ dev)</span>{% endif %}</p>
+{% if campaign.status == "scheduled" and campaign.scheduled_at and not campaign.started_at %}
+<p>Hẹn gửi lúc <strong>{{ campaign.scheduled_at | vn_datetime }}</strong> (giờ Việt Nam). Nếu đang có đợt khác gửi thì chờ đợt đó xong.</p>
+{% endif %}
+{% if campaign.status == "paused" and campaign.status_note == "Quá giờ hẹn" %}
+<p>Giờ hẹn ban đầu: {{ campaign.scheduled_at | vn_datetime }}. Bấm <strong>Tiếp tục</strong> để gửi ngay, hoặc <strong>Huỷ hẹn</strong> để về nháp.</p>
+{% endif %}
 {% if campaign.status_note %}<p class="error" role="alert">{{ campaign.status_note }}</p>{% endif %}
 <table class="list">
   <tr><th>Tổng</th><td>{{ campaign.total }}</td></tr>
@@ -15,7 +21,10 @@
   {% if campaign.finished_at %}<tr><th>Xong</th><td>{{ campaign.finished_at | vn_datetime }}</td></tr>{% endif %}
 </table>
 <p>
-  {% if campaign.status in ("scheduled", "sending") %}
+  {% if campaign.status in ("scheduled", "paused") and not campaign.started_at %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/unschedule" style="display:inline"><button type="submit">Huỷ hẹn (về nháp)</button></form>
+  {% endif %}
+  {% if campaign.status == "sending" or (campaign.status == "scheduled" and campaign.started_at) %}
   <form method="post" action="/campaigns/{{ campaign.id }}/pause" style="display:inline"><button type="submit">Tạm dừng</button></form>
   {% endif %}
   {% if campaign.status == "paused" %}

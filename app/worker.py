@@ -9,7 +9,7 @@ import asyncio
 import logging
 import threading
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import Engine, case, func, select, text, update
 
@@ -34,18 +34,33 @@ def recover(engine: Engine) -> None:
         c.execute(update(recipients).where(recipients.c.status == "sending").values(status="pending"))
 
 
-def _start_next(c, env: str) -> None:
+LATE = "2 hours"  # SPEC mục 6: trễ so với giờ hẹn từ 2 giờ trở lên → paused, người dùng tự quyết
+
+
+def _start_next(c, env: str, busy_at) -> None:
     """Chưa có đợt nào `sending` thì đưa đợt `scheduled` sớm nhất (đã đến giờ) lên. Unique index chặn hai đợt cùng lúc.
 
     Chỉ đợt gửi tạo ở cùng môi trường: đợt tạo ở dev không bao giờ được worker prod gửi đi (và ngược lại).
+    Trễ tính từ mốc muộn nhất trong: giờ hẹn, lúc một đợt gửi xong, lúc worker này còn thấy một đợt đang gửi
+    (`busy_at`, chỉ trong bộ nhớ — khởi động lại thì mất, đúng ý: app tắt lúc tới giờ hẹn mới là trễ).
+    Xếp hàng sau một đợt dài hoặc vừa tạm dừng không phải là trễ. Chỉ áp cho đợt chưa bắt đầu.
     """
     if c.execute(select(campaigns.c.id).where(campaigns.c.status == "sending")).first():
         return
-    c.execute(text("""
-        UPDATE campaigns SET status = 'sending', started_at = coalesce(started_at, now())
-        WHERE id = (SELECT id FROM campaigns WHERE status = 'scheduled' AND scheduled_at <= now() AND env = :env
-                    ORDER BY scheduled_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
-    """), {"env": env})
+    c.execute(text(f"""
+        WITH next AS (
+          SELECT id, started_at IS NULL AND now() - greatest(
+                   scheduled_at, (SELECT max(finished_at) FROM campaigns), CAST(:busy AS timestamptz)
+                 ) >= interval '{LATE}' AS late
+          FROM campaigns WHERE status = 'scheduled' AND scheduled_at <= now() AND env = :env
+          ORDER BY scheduled_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE campaigns SET
+          status = CASE WHEN next.late THEN 'paused' ELSE 'sending' END,
+          status_note = CASE WHEN next.late THEN 'Quá giờ hẹn' ELSE status_note END,
+          started_at = CASE WHEN next.late THEN started_at ELSE coalesce(started_at, now()) END
+        FROM next WHERE campaigns.id = next.id
+    """), {"env": env, "busy": busy_at})
 
 
 def _claim(c, campaign_id: int, limit: int) -> list:
@@ -111,7 +126,9 @@ def tick(app, sleep=time.sleep, limit: int = BATCH, stop: threading.Event | None
     if getattr(app.state, "throttled_until", 0) > time.time():  # SES báo vượt tốc độ: nghỉ
         return
     with engine.begin() as c:
-        _start_next(c, settings.app_env)
+        if c.execute(select(campaigns.c.id).where(campaigns.c.status == "sending")).first():
+            app.state.busy_at = datetime.now(UTC)
+        _start_next(c, settings.app_env, getattr(app.state, "busy_at", None))
         campaign = c.execute(select(campaigns).where(campaigns.c.status == "sending",
                                                      campaigns.c.env == settings.app_env)).mappings().first()
         if campaign is None:

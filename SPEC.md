@@ -220,6 +220,7 @@ Jinja2 bật `autoescape`: mọi giá trị text (từ Excel, giá trị cố đ
   1. Lấy campaign `scheduled` có `scheduled_at <= now()`:
      - Trễ so với giờ hẹn **dưới 2 giờ** (ví dụ app tắt lúc đến giờ hẹn) → chuyển `sending`.
      - Trễ **từ 2 giờ trở lên** → chuyển `paused`, ghi chú "Quá giờ hẹn", để người dùng tự quyết.
+     - "Trễ" tính từ mốc muộn nhất trong: giờ hẹn, lúc đợt gửi trước xong, lúc worker còn thấy một đợt đang gửi. Xếp hàng sau đợt khác không tính là trễ. Chỉ áp cho đợt chưa bắt đầu gửi.
   2. **Mỗi lúc chỉ một campaign ở trạng thái `sending`**. Các campaign khác chờ theo thứ tự `scheduled_at`.
   3. Lấy từng lô 50 recipient `pending` của campaign đó (`FOR UPDATE SKIP LOCKED`), render, gửi, cập nhật trạng thái.
   4. Giới hạn tốc độ: tối đa `SEND_RATE_PER_SEC` mail/giây (ngủ giữa các lần gửi).

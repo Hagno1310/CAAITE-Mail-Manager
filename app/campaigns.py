@@ -514,8 +514,11 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
 
     @router.post("/{campaign_id:int}/launch")
     def launch(request: Request, campaign_id: int, confirm_count: Annotated[str, Form()] = "",
-               reply_to: Annotated[str, Form()] = ""):
-        """Xác nhận gửi ngay: kiểm tra lại, đối chiếu lần gửi thử, chụp nội dung, xếp hàng cho worker (SPEC 4.2 bước 6)."""
+               reply_to: Annotated[str, Form()] = "", send_at: Annotated[str, Form()] = ""):
+        """Xác nhận gửi ngay / hẹn giờ: kiểm tra lại, đối chiếu lần gửi thử, chụp nội dung, xếp hàng (SPEC 4.2 bước 6).
+
+        `send_at`: ô datetime-local, hiểu theo giờ Việt Nam; trống = gửi ngay.
+        """
         engine, settings = request.app.state.engine, request.app.state.settings
         campaign = draft_or_409(request, campaign_id)
         back = RedirectResponse(f"/campaigns/{campaign_id}#launch", status_code=303)
@@ -524,6 +527,14 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             request.session["flash_error"] = message
             return back
 
+        when = func.now()
+        if send_at.strip():
+            try:
+                when = datetime.fromisoformat(send_at.strip()).replace(tzinfo=render.VN_TZ)
+            except ValueError:
+                return refuse("Thời điểm hẹn không hợp lệ")
+            if when <= datetime.now(render.VN_TZ):
+                return refuse("Thời điểm hẹn phải ở tương lai")
         reply_to = reply_to.strip().lower()
         if reply_to and not checks.EMAIL.fullmatch(reply_to):
             return refuse("Reply-To không phải email hợp lệ")
@@ -553,7 +564,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
                 c.execute(r.update().where(r.c.campaign_id == campaign_id, r.c.status == "pending", r.c.id.not_in(keep))
                           .values(status="skipped", last_error="dev mode"))
                 pending = min(pending, settings.dev_max_per_campaign)
-            update_draft(request, campaign_id, conn=c, status="scheduled", scheduled_at=func.now(), total=pending,
+            update_draft(request, campaign_id, conn=c, status="scheduled", scheduled_at=when, total=pending,
                          subject_snapshot=template["subject"], html_snapshot=template["html"],
                          mapping_snapshot=campaign["mapping"], reply_to=reply_to or settings.mail_reply_to or None)
         return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
@@ -570,6 +581,19 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
 
     def back_to(campaign_id: int):
         return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
+
+    @router.post("/{campaign_id:int}/unschedule")
+    def unschedule(request: Request, campaign_id: int):
+        """Huỷ hẹn: đợt chưa bắt đầu gửi về nháp, bỏ bản chụp. Lần gửi thử vẫn hiệu lực nếu nội dung không đổi."""
+        r = recipients_table
+        with control(request, campaign_id, ("scheduled", "paused"), status=DRAFT, scheduled_at=None, status_note=None,
+                     subject_snapshot=None, html_snapshot=None, mapping_snapshot=None, total=0) as c:
+            if c.execute(select(table.c.started_at).where(table.c.id == campaign_id)).scalar_one() is not None:
+                raise HTTPException(409, "Đợt gửi đã bắt đầu gửi — dùng Tạm dừng hoặc Huỷ đợt gửi")
+            # Người bị bỏ qua vì giới hạn dev lúc bấm gửi trở lại danh sách như lúc gửi thử
+            c.execute(r.update().where(r.c.campaign_id == campaign_id, r.c.status == "skipped",
+                                       r.c.last_error == "dev mode").values(status="pending", last_error=None))
+        return back_to(campaign_id)
 
     @router.post("/{campaign_id:int}/pause")
     def pause(request: Request, campaign_id: int):

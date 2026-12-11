@@ -233,8 +233,10 @@
   <input id="reply-to" name="reply_to" type="email" value="{{ campaign.reply_to or settings.mail_reply_to }}" size="40"></p>
   <p><label for="confirm-count">Gõ <strong>{{ p.total }}</strong> (số người nhận) để xác nhận</label><br>
   <input id="confirm-count" name="confirm_count" inputmode="numeric" autocomplete="off" required size="8"></p>
+  <p><label for="send-at">Hẹn giờ gửi (giờ Việt Nam) — để trống để gửi ngay</label><br>
+  <input id="send-at" name="send_at" type="datetime-local"></p>
   {% if settings.is_dev %}<p class="muted">Chế độ dev: chỉ {{ settings.dev_max_per_campaign }} mail đầu được gửi, tất cả về {{ settings.dev_mail_redirect }}; còn lại đánh dấu bỏ qua.</p>{% endif %}
-  <button type="submit">Gửi ngay</button>
+  <button type="submit">Gửi ngay / Hẹn giờ</button>
 </form>
 {% endif %}
 {% endif %}
