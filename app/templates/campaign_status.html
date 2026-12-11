@@ -83,6 +83,8 @@
 </table>
 </div>
 {% if people | length == page_size %}<p class="muted">Hiện {{ page_size }} người đầu (theo dòng Excel). Lọc theo trạng thái để xem nhóm cần quan tâm.</p>{% endif %}
+{% elif not counts %}
+{{ ui.alert("Chi tiết người nhận của đợt gửi này đã được xoá sau %d ngày (bảo vệ dữ liệu cá nhân theo Nghị định 13/2023). Số liệu tổng ở trên vẫn giữ." % retention_days, "notice") }}
 {% else %}
 <p class="muted">Không có người nhận nào ở trạng thái này.</p>
 {% endif %}

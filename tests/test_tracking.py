@@ -5,9 +5,18 @@ import smtplib
 import pytest
 
 from tests.conftest import STAFF_EMAIL
+from tests.moodle_fakes import FakeMoodle, make_client
 from tests.test_checks_route import sql
 from tests.test_mailer import FakeSMTP
-from tests.test_send_campaign import Fails, client, draft_after_test_send, launch, run_worker  # noqa: F401
+from tests.test_send_campaign import Fails, draft_after_test_send, launch, run_worker
+
+
+@pytest.fixture
+def client(signed_in_client):
+    signed_in_client.app.state.moodle = make_client(FakeMoodle())
+    signed_in_client.app.state.smtp_factory = FakeSMTP
+    FakeSMTP.sent, FakeSMTP.error = [], None
+    return signed_in_client
 
 
 @pytest.fixture

@@ -16,7 +16,7 @@ from sqlalchemy import Engine, case, func, select, text, update
 from app import mailer, unsubscribe
 from app.campaigns import render_recipient
 from app.db import campaign_recipients as recipients
-from app.db import campaigns, suppressions
+from app.db import campaign_rows, campaigns, suppressions
 from app.render import MissingValues, TemplateError
 
 log = logging.getLogger("mailtools.worker")
@@ -231,6 +231,30 @@ def _single_worker_lock(engine: Engine):
     return None
 
 
+PURGE_EVERY_SECONDS = 24 * 3600
+
+
+def purge_old_data(engine: Engine, days: int) -> None:
+    """SPEC mục 8 (Nghị định 13/2023): xoá dữ liệu người nhận của đợt gửi xong/huỷ quá `days` ngày,
+    và các dòng file của nháp bỏ dở quá hạn. Đợt gửi, số liệu tổng và danh sách chặn giữ nguyên."""
+    with engine.begin() as c:
+        old = select(campaigns.c.id).where(
+            ((campaigns.c.status.in_(("done", "cancelled"))) & (campaigns.c.finished_at < func.now() - timedelta(days=days)))
+            | ((campaigns.c.status == "draft") & (campaigns.c.created_at < func.now() - timedelta(days=days))))
+        gone = c.execute(recipients.delete().where(recipients.c.campaign_id.in_(old))).rowcount
+        rows = c.execute(campaign_rows.delete().where(campaign_rows.c.campaign_id.in_(old))).rowcount
+    if gone or rows:
+        log.info("Xoá dữ liệu quá %s ngày: %s người nhận, %s dòng file", days, gone, rows)
+
+
+def maybe_purge(app, now: float | None = None) -> None:
+    """Chạy purge_old_data tối đa mỗi ngày một lần (lần đầu ngay khi worker chạy)."""
+    now = time.time() if now is None else now
+    if now - getattr(app.state, "last_purge", 0) >= PURGE_EVERY_SECONDS:
+        purge_old_data(app.state.engine, app.state.settings.recipient_retention_days)
+        app.state.last_purge = now
+
+
 def release_worker_lock(conn) -> None:
     """Nhả khoá rồi trả kết nối: close() chỉ trả về pool, phiên Postgres (và khoá) vẫn còn."""
     try:
@@ -247,6 +271,7 @@ async def _loop(app, stop: threading.Event) -> None:
             if not recovered:  # DB chưa sẵn sàng lúc khởi động: thử lại tới khi được, rồi mới gửi
                 await asyncio.to_thread(recover, app.state.engine)
                 recovered = True
+            await asyncio.to_thread(maybe_purge, app)
             await asyncio.to_thread(tick, app, stop=stop)
         except Exception:
             log.exception("Worker lỗi, thử lại sau %s giây", POLL_SECONDS)

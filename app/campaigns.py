@@ -436,6 +436,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             "counts": status_counts(engine, campaign["id"]), "labels": RECIPIENT_STATUS_LABELS,
             "people": people, "filter_status": filter_status, "page_size": PAGE_SIZE,
             "mail": mail, "mail_error": mail_error, "mail_email": shown.email if shown else None, "mail_i": max(i, 1),
+            "retention_days": request.app.state.settings.recipient_retention_days,
         }
         return templates.TemplateResponse(request, "campaign_status.html", context)
 
