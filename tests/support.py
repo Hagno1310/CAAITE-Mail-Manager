@@ -9,6 +9,10 @@ BASE_ENV = {
     "GOOGLE_CLIENT_ID": "test-client-id",
     "GOOGLE_CLIENT_SECRET": "test-client-secret",
     "ALLOWED_EMAILS": "staff@ptitai.org",
+    "SMTP_HOST": "smtp.example.com",
+    "SMTP_USER": "smtp-user",
+    "SMTP_PASS": "smtp-pass",
+    "MAIL_FROM": "MailTools <noreply@example.com>",
 }
 
 

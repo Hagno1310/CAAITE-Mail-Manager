@@ -16,6 +16,7 @@
 <p class="muted">Nháp · Bước 1: mẫu mail <strong>{{ template.name }}</strong>{% if template.archived_at %} (đã lưu trữ){% endif %}</p>
 
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if notice %}<p class="card" role="status">{{ notice }}</p>{% endif %}
 
 <h2>Bước 2: chọn khoá học</h2>
 
@@ -214,6 +215,17 @@
   <p>Tiêu đề: <strong>{{ p.mail.subject }}</strong></p>
   <iframe class="mail-preview" sandbox srcdoc="{{ p.mail.html }}" title="Mail gửi tới {{ p.email }}"></iframe>
 </div>
+<form method="post" action="/campaigns/{{ campaign.id }}/test" class="card">
+  <input type="hidden" name="i" value="{{ p.position }}">
+  <label for="test-emails"><strong>Gửi thử</strong> mail của người nhận đang xem tới 1–3 email (cách nhau bởi dấu phẩy):</label><br>
+  <input id="test-emails" name="emails" value="{{ user }}" required size="40">
+  <button type="submit">Gửi thử</button>
+  <p class="muted">Tiêu đề thêm [TEST].{% if settings.is_dev %} Chế độ dev: mail thực tế về {{ settings.dev_mail_redirect }}.{% endif %}</p>
+  {% if campaign.tested_at %}
+  <p>Đã gửi thử lúc {{ campaign.tested_at | vn_datetime }} bởi {{ campaign.tested_by }}.</p>
+  {% if test_stale %}<p class="error" role="alert">Nội dung đã thay đổi kể từ lần gửi thử — gửi thử lại trước khi gửi thật.</p>{% endif %}
+  {% endif %}
+</form>
 {% endif %}
 {% endif %}
 {% endif %}

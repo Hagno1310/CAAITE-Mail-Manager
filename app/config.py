@@ -9,10 +9,11 @@ class ConfigError(Exception):
     pass
 
 
-# Biến môi trường SMTP sẽ thành bắt buộc ở #12. MOODLE_* không bắt buộc: thiếu thì chức năng Moodle báo 503, app vẫn chạy.
+# MOODLE_* không bắt buộc: thiếu thì chức năng Moodle báo 503, app vẫn chạy.
 REQUIRED = [
     "APP_ENV", "APP_BASE_URL", "SECRET_KEY", "DATABASE_URL",
     "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ALLOWED_EMAILS",
+    "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "MAIL_FROM",
 ]
 
 

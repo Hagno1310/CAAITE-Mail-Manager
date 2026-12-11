@@ -1,7 +1,11 @@
 """Đợt gửi — wizard tạo đợt gửi nháp (SPEC mục 4.2): bước 1 mẫu mail, bước 2 khoá học, bước 3 người nhận, bước 4 map biến,
 bước 5 kiểm tra danh sách người nhận,
-bước 6 xem trước mail từng người nhận."""
+bước 6 xem trước mail từng người nhận và gửi thử."""
 
+import hashlib
+import json
+import re
+import smtplib
 from datetime import datetime
 from typing import Annotated
 
@@ -11,7 +15,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Engine, case, func, null, select
 
-from app import checks, course_images, mapping, moodle, recipients, render, unsubscribe
+from app import auth, checks, course_images, mailer, mapping, moodle, recipients, render, unsubscribe
 from app.auth import CurrentUser
 from app.db import campaign_recipients as recipients_table
 from app.db import campaign_rows as campaign_rows_table
@@ -45,6 +49,7 @@ def list_drafts(engine: Engine) -> list[dict]:
 
 def install(app, templates: Jinja2Templates) -> None:
     app.state.pending_uploads = recipients.PendingUploads()
+    app.state.smtp_factory = smtplib.SMTP  # test thay bằng SMTP giả
     app.include_router(build_router(templates))
 
 
@@ -106,7 +111,7 @@ def stored_statuses(conn, campaign_id: int) -> dict[str, str]:
     return dict(conn.execute(select(r.c.email, r.c.status).where(r.c.campaign_id == campaign_id)).all())
 
 
-def save_recipients(conn, campaign_id: int, skip_sent: bool | None = None) -> None:
+def save_recipients(conn, campaign_id: int, skip_sent: bool | None = None) -> checks.Report:
     """Chạy lại kiểm tra rồi thay toàn bộ người nhận của nháp bằng các dòng hợp lệ.
 
     Gọi trong transaction, sau update_draft (đã khoá dòng nháp) — đọc lại đợt gửi để không dùng bảng map/khoá học cũ.
@@ -125,6 +130,7 @@ def save_recipients(conn, campaign_id: int, skip_sent: bool | None = None) -> No
              "status": statuses[rec.email]}
             for rec in report.valid
         ])
+    return report
 
 
 def mapping_gaps(engine: Engine, campaign: dict) -> list[str]:
@@ -134,14 +140,13 @@ def mapping_gaps(engine: Engine, campaign: dict) -> list[str]:
     return mapping.gaps(campaign["mapping"], *mapping_inputs(get_template(engine, campaign["template_id"]), campaign))
 
 
-def render_recipient(subject: str, html: str, saved_mapping: dict, course_snapshot: dict,
-                     email: str, data: dict, settings) -> render.RenderedMail:
+def render_recipient(template: dict, campaign: dict, data: dict, unsubscribe_url: str) -> render.RenderedMail:
     """Mail của một người nhận — một chỗ duy nhất cho xem trước, gửi thử và gửi thật (mail gửi đi giống hệt bản xem trước).
 
-    Lỗi: render.MissingValues / render.TemplateError.
+    `template` cần `subject`, `html` (lúc gửi thật: bản chụp). Lỗi: render.MissingValues / render.TemplateError.
     """
-    values = mapping.values_for(saved_mapping, moodle.snapshot_values(course_snapshot), data)
-    return render.render_mail(subject, html, values, unsubscribe.url_for(settings.app_base_url, email, settings.secret_key))
+    values = mapping.values_for(campaign["mapping"], moodle.snapshot_values(campaign["course_snapshot"]), data)
+    return render.render_mail(template["subject"], template["html"], values, unsubscribe_url)
 
 
 def preview_recipient(engine: Engine, campaign: dict, template: dict, settings, position: int) -> dict:
@@ -156,13 +161,37 @@ def preview_recipient(engine: Engine, campaign: dict, template: dict, settings, 
     if rec is None:  # không còn ai (hoặc vừa "Kiểm tra lại" ở tab khác giữa hai câu lệnh)
         return {"total": 0}
     result = {"position": position, "total": total, "email": rec.email, "row_number": rec.row_number,
-              "mail": None, "error": None}
+              "data": rec.data, "mail": None, "error": None}
     try:
-        result["mail"] = render_recipient(template["subject"], template["html"], campaign["mapping"],
-                                          campaign["course_snapshot"], rec.email, rec.data, settings)
+        result["mail"] = render_recipient(template, campaign, rec.data,
+                                          unsubscribe.url_for(settings.app_base_url, rec.email, settings.secret_key))
     except (render.MissingValues, render.TemplateError) as e:
         result["error"] = str(e)
     return result
+
+
+def content_hash(conn, campaign: dict, template: dict) -> str:
+    """`test_hash`: tiêu đề, HTML, bảng map, khoá học đã chốt, danh sách người nhận (kèm trạng thái, dữ liệu).
+
+    Đổi bất kỳ thứ gì trong đó → lần gửi thử hết hiệu lực (SPEC mục 4.2 — Bước 6).
+    """
+    r = recipients_table
+    people = conn.execute(select(r.c.email, r.c.status, r.c.data).where(r.c.campaign_id == campaign["id"])
+                          .order_by(r.c.row_number)).all()
+    payload = [template["subject"], template["html"], campaign["mapping"], campaign["course_snapshot"],
+               [list(p) for p in people]]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+MAX_TEST_ADDRESSES = 3
+
+
+def parse_test_addresses(text: str) -> list[str] | None:
+    """1–3 email cách nhau bởi dấu phẩy/khoảng trắng → danh sách chữ thường; sai thì None."""
+    addresses = list(dict.fromkeys(a.lower() for a in re.split(r"[\s,;]+", text) if a))
+    if not 1 <= len(addresses) <= MAX_TEST_ADDRESSES or not all(checks.EMAIL.fullmatch(a) for a in addresses):
+        return None
+    return addresses
 
 
 def build_router(templates: Jinja2Templates) -> APIRouter:
@@ -210,9 +239,12 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             skip_sent = "skipped" in stored.values()
             # Danh sách chặn / lịch sử gửi đổi sau lần kiểm tra → người nhận đã lưu không còn khớp, phải kiểm tra lại.
             out_of_date = stored != recipient_statuses(report, already, skip_sent)
-        mail_preview = None
+        mail_preview, test_stale = None, False
         if report and not report.blocked and not out_of_date:  # chỉ người nhận đã qua bước 5
             mail_preview = preview_recipient(engine, campaign, template, request.app.state.settings, preview_index)
+            if campaign["test_hash"]:
+                with engine.connect() as c:
+                    test_stale = content_hash(c, campaign, template) != campaign["test_hash"]
         context = {
             "campaign": campaign,
             "report": report,
@@ -220,6 +252,9 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             "skip_sent": skip_sent,
             "out_of_date": out_of_date,
             "mail_preview": mail_preview,
+            "test_stale": test_stale,
+            "user": auth.signed_in_email(request),
+            "notice": request.session.pop("flash_notice", None),
             "variables": variables,
             "course_fields": course_fields,
             "mapping": mapping_form,
@@ -411,6 +446,55 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
                       .values(last_mapping=result))
             save_recipients(c, campaign_id)  # SPEC: lưu map + chạy kiểm tra (bước 5)
         return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
+
+    @router.post("/{campaign_id:int}/test")
+    def test_send(request: Request, campaign_id: int, user: CurrentUser,
+                  emails: Annotated[str, Form()] = "", i: Annotated[int, Form()] = 1):
+        """Gửi thử mail của người nhận đang xem trước tới 1–3 địa chỉ; không tạo người nhận (SPEC 4.2 bước 6)."""
+        engine, settings = request.app.state.engine, request.app.state.settings
+        back = RedirectResponse(f"/campaigns/{campaign_id}?i={i}#preview", status_code=303)
+        campaign = draft_or_409(request, campaign_id)
+        addresses = parse_test_addresses(emails)
+        if addresses is None:
+            request.session["flash_error"] = f"Nhập 1–{MAX_TEST_ADDRESSES} email hợp lệ để gửi thử"
+            return back
+        if campaign["wizard_step"] < 5 or mapping_gaps(engine, campaign):
+            request.session["flash_error"] = "Chưa gửi thử được: hoàn thành bước 4 (map biến) trước"
+            return back
+        with engine.begin() as c:
+            update_draft(request, campaign_id, conn=c, wizard_step=table.c.wizard_step)
+            # Chỉ làm mới người nhận (danh sách chặn có thể đã đổi), không tạo thêm ai cho lần gửi thử.
+            report = save_recipients(c, campaign_id)
+            campaign = dict(c.execute(select(table).where(table.c.id == campaign_id)).mappings().one())
+            template = get_template(engine, campaign["template_id"])
+            test_hash = content_hash(c, campaign, template)  # đúng nội dung được gửi thử, kể cả khi tab khác vừa đổi
+        if report.blocked:
+            request.session["flash_error"] = "Chưa gửi thử được: còn dòng thiếu dữ liệu (bước 5)"
+            return back
+        shown = preview_recipient(engine, campaign, template, settings, i)
+        if not shown["total"] or shown["error"]:
+            request.session["flash_error"] = shown.get("error") or "Không còn người nhận nào để gửi thử"
+            return back
+        reply_to = campaign["reply_to"] or settings.mail_reply_to
+        messages = []
+        for address in addresses:
+            # Link huỷ đăng ký trong mail thử thuộc về người nhận mail thử, không phải sinh viên;
+            # ở dev thuộc về hộp thư dev — bấm thử nút Unsubscribe không chặn nhầm email nhân viên.
+            owner = settings.dev_mail_redirect if settings.is_dev else address
+            url = unsubscribe.url_for(settings.app_base_url, owner, settings.secret_key)
+            messages.append((render_recipient(template, campaign, shown["data"], url), address, url))
+        try:
+            messages = [mailer.build_message(mail, to=address, campaign_id=campaign_id, reply_to=reply_to,
+                                             unsubscribe_url=url, settings=settings, test=True)
+                        for mail, address, url in messages]
+            mailer.send(messages, settings, smtp_factory=request.app.state.smtp_factory)
+        except mailer.MailError as e:
+            request.session["flash_error"] = f"Gửi thử không được: {e}"
+            return back
+        with engine.begin() as c:
+            update_draft(request, campaign_id, conn=c, tested_at=func.now(), tested_by=user, test_hash=test_hash)
+        request.session["flash_notice"] = f"Đã gửi thử tới {', '.join(addresses)}"
+        return back
 
     @router.post("/{campaign_id:int}/check")
     def recheck(request: Request, campaign_id: int, skip_sent: Annotated[str, Form()] = ""):
