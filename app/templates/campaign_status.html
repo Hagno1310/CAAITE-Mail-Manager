@@ -1,10 +1,25 @@
 {% extends "base.html" %}
 {% import "components.html" as ui %}
 {% block title %}{{ campaign.name }} · MailTools{% endblock %}
+{% block head %}
+<style>
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--s-3); margin-bottom: var(--s-4); }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s-3) var(--s-4); }
+  .kpi b { display: block; font: 700 26px/1.2 var(--font-heading); font-variant-numeric: tabular-nums; }
+  .kpi span { color: var(--muted); font-size: 13px; }
+  .bar { height: 10px; background: var(--canvas); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-bottom: var(--s-4); }
+  .bar > span { display: block; height: 100%; background: var(--primary); transition: width .4s ease; }
+  @media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
+  iframe.mail-preview { width: 100%; height: 60vh; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+  .err { color: var(--danger); font-family: var(--mono); font-size: 12px; }
+</style>
+{% endblock %}
 {% block content %}
+{% set sent = counts.get("sent", 0) %}
+{% set pct = (100 * sent / campaign.total) | round | int if campaign.total else 0 %}
 {{ ui.back("/campaigns", "Đợt gửi") }}
-<h1>{{ campaign.name }} {{ ui.badge(campaign.status) }}</h1>
-{% if course %}<p>Khoá học: <strong>{{ course.course_fullname }}</strong>{% if campaign.env == "dev" %} <span class="muted">· chế độ dev</span>{% endif %}</p>{% endif %}
+<h1>{{ campaign.name }} <span id="badge">{{ ui.badge(campaign.status) }}</span></h1>
+<p>{% if course %}Khoá học: <strong>{{ course.course_fullname }}</strong> · {% endif %}Người gửi: {{ campaign.sent_by or campaign.created_by or "—" }}{% if campaign.env == "dev" %} <span class="muted">· chế độ dev</span>{% endif %}</p>
 
 {% if campaign.status == "scheduled" and campaign.scheduled_at and not campaign.started_at %}
 {{ ui.alert("Hẹn gửi lúc %s (giờ Việt Nam). Nếu đang có đợt khác gửi thì chờ đợt đó xong." % (campaign.scheduled_at | vn_datetime), "notice") }}
@@ -14,15 +29,14 @@
 <p>Giờ hẹn ban đầu: {{ campaign.scheduled_at | vn_datetime }}. Bấm <strong>Tiếp tục</strong> để gửi ngay, hoặc <strong>Huỷ hẹn</strong> để về nháp.</p>
 {% endif %}
 
-<div class="card">
-  <dl class="facts">
-    <dt>Tổng</dt><dd>{{ campaign.total }}</dd>
-    <dt>Đã gửi</dt><dd>{{ campaign.sent }}</dd>
-    <dt>Lỗi</dt><dd>{{ campaign.failed }}</dd>
-    {% if campaign.started_at %}<dt>Bắt đầu</dt><dd>{{ campaign.started_at | vn_datetime }}</dd>{% endif %}
-    {% if campaign.finished_at %}<dt>Xong</dt><dd>{{ campaign.finished_at | vn_datetime }}</dd>{% endif %}
-  </dl>
+<div class="kpis" aria-live="polite">
+  <div class="kpi"><b id="k-sent">{{ sent }}</b><span>đã gửi / {{ campaign.total }}</span></div>
+  <div class="kpi"><b id="k-pending">{{ counts.get("pending", 0) + counts.get("sending", 0) }}</b><span>đang chờ gửi</span></div>
+  <div class="kpi"><b id="k-bounced">{{ counts.get("bounced", 0) + counts.get("complained", 0) }}</b><span>địa chỉ hỏng / báo spam</span></div>
+  <div class="kpi"><b id="k-failed">{{ counts.get("failed", 0) }}</b><span>lỗi</span></div>
 </div>
+<div class="bar" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Tiến độ gửi"><span id="bar" style="width:{{ pct }}%"></span></div>
+<p class="muted">“Đã gửi” = Amazon SES đã nhận mail. Bắt đầu: {{ campaign.started_at | vn_datetime if campaign.started_at else "—" }}{% if campaign.finished_at %} · Xong: {{ campaign.finished_at | vn_datetime }}{% endif %}{% if campaign.status in ("scheduled", "sending") %} · Số liệu tự cập nhật{% endif %}.</p>
 
 <div class="actions">
   {% if campaign.status == "sending" or (campaign.status == "scheduled" and campaign.started_at) %}
@@ -42,5 +56,62 @@
                  confirm="Huỷ đợt gửi? Người nhận chưa được gửi sẽ không nhận mail.") }}
   {% endif %}
 </div>
-<p class="muted">Tạm dừng / huỷ có hiệu lực trong vài giây. Tải lại trang để cập nhật số liệu.</p>
+
+<h2>Người nhận</h2>
+<div class="tabs" aria-label="Lọc theo trạng thái">
+  {% if not filter_status %}<strong>Tất cả ({{ counts.values() | sum }})</strong>{% else %}<a href="/campaigns/{{ campaign.id }}">Tất cả ({{ counts.values() | sum }})</a>{% endif %}
+  {% for key, label in labels.items() if counts.get(key) %}
+    {% if filter_status == key %}<strong>{{ label }} ({{ counts[key] }})</strong>{% else %}<a href="/campaigns/{{ campaign.id }}?status={{ key }}">{{ label }} ({{ counts[key] }})</a>{% endif %}
+  {% endfor %}
+</div>
+{% if people %}
+<div class="table-wrap">
+<table class="list">
+  <thead><tr><th class="num">Dòng</th><th>Email</th><th>Trạng thái</th><th class="num">Lần thử</th><th>Gửi lúc</th><th>Lỗi (nguyên văn)</th></tr></thead>
+  <tbody>
+  {% for p in people %}
+    <tr>
+      <td class="num">{{ p.row_number }}</td>
+      <td>{{ p.email }}</td>
+      <td>{{ labels.get(p.status, p.status) }}</td>
+      <td class="num">{{ p.attempts }}</td>
+      <td>{{ p.sent_at | vn_datetime if p.sent_at else "" }}</td>
+      <td>{% if p.last_error %}<span class="err">{{ p.last_error }}</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if people | length == page_size %}<p class="muted">Hiện {{ page_size }} người đầu (theo dòng Excel). Lọc theo trạng thái để xem nhóm cần quan tâm.</p>{% endif %}
+{% else %}
+<p class="muted">Không có người nhận nào ở trạng thái này.</p>
+{% endif %}
+
+<h2 id="mail">Mail đã gửi trông như thế nào</h2>
+{% if mail %}
+<p>Mail của <strong>{{ mail_email }}</strong> — tiêu đề “<strong>{{ mail.subject }}</strong>”
+  · <a href="/campaigns/{{ campaign.id }}?i={{ mail_i + 1 }}#mail">người tiếp theo ›</a></p>
+<iframe class="mail-preview" sandbox srcdoc="{{ mail.html }}" title="Mail gửi tới {{ mail_email }}"></iframe>
+<p class="muted">Dựng lại từ bản chụp lúc bấm gửi — sửa mẫu mail sau đó không làm đổi mail của đợt này.</p>
+{% elif mail_error %}{{ ui.alert("Không dựng lại được mail: " ~ mail_error) }}
+{% else %}<p class="muted">Không còn mail nào để xem.</p>{% endif %}
+
+{% if campaign.status in ("scheduled", "sending") %}
+<script>
+  // Polling đơn giản: cập nhật số liệu mỗi 5 giây; đổi trạng thái thì tải lại trang.
+  const status0 = {{ campaign.status | tojson }};
+  setInterval(async () => {
+    const r = await fetch("/campaigns/{{ campaign.id }}/progress");
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d.status !== status0) { location.reload(); return; }
+    const c = d.counts;
+    document.getElementById("k-sent").textContent = c.sent || 0;
+    document.getElementById("k-pending").textContent = (c.pending || 0) + (c.sending || 0);
+    document.getElementById("k-bounced").textContent = (c.bounced || 0) + (c.complained || 0);
+    document.getElementById("k-failed").textContent = c.failed || 0;
+    document.getElementById("bar").style.width = (d.total ? Math.round(100 * (c.sent || 0) / d.total) : 0) + "%";
+  }, 5000);
+</script>
+{% endif %}
 {% endblock %}

@@ -100,7 +100,7 @@ def test_draft_using_archived_template_still_opens(client):
 def test_drafts_tab_lists_template_course_and_creator(client):
     cid = new_draft(client, new_template(client, "Mẫu A"), name="Đợt tháng 3")
     client.post(f"/campaigns/{cid}/course", data={"course_id": 7})
-    page = client.get("/campaigns").text
+    page = client.get("/campaigns?tab=drafts").text
     for text in ["Nháp", "Đợt tháng 3", "Mẫu A", "Khoá học máy cơ bản", "staff@ptitai.org"]:
         assert text in page
 
@@ -109,7 +109,7 @@ def test_delete_draft_removes_it(client):
     cid = new_draft(client, new_template(client), name="Đợt bỏ")
     r = client.post(f"/campaigns/{cid}/delete")
     assert (r.status_code, r.headers["location"]) == (303, "/campaigns")
-    assert "Đợt bỏ" not in client.get("/campaigns").text
+    assert "Đợt bỏ" not in client.get("/campaigns?tab=drafts").text
     assert client.get(f"/campaigns/{cid}").status_code == 404
 
 

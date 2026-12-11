@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
@@ -68,6 +68,37 @@ def list_drafts(engine: Engine) -> list[dict]:
     )
     with engine.connect() as c:
         return [dict(r._mapping) for r in c.execute(query)]
+
+
+RECIPIENT_STATUS_LABELS = {
+    "pending": "Chờ gửi", "sending": "Đang gửi", "sent": "Đã gửi", "failed": "Lỗi", "skipped": "Bỏ qua",
+    "cancelled": "Đã huỷ", "bounced": "Địa chỉ hỏng (bounce)", "complained": "Báo spam",
+}
+
+
+def list_launched(engine: Engine) -> list[dict]:
+    """Đợt gửi đã bấm gửi, mới nhất trước, kèm số bounce (SPEC 4.3)."""
+    camp, tpl, r = campaigns_table, mail_templates_table, recipients_table
+    def count(*statuses):  # đếm theo trạng thái người nhận: "đã gửi" chuyển sang "địa chỉ hỏng" thì không đếm trùng
+        return (select(func.count()).where(r.c.campaign_id == camp.c.id, r.c.status.in_(statuses))
+                .scalar_subquery())
+
+    query = (
+        select(camp, tpl.c.name.label("template_name"), count("bounced", "complained").label("bounced"),
+               count("sent").label("delivered"))
+        .select_from(camp.outerjoin(tpl, camp.c.template_id == tpl.c.id))
+        .where(camp.c.status != DRAFT)
+        .order_by(func.coalesce(camp.c.started_at, camp.c.scheduled_at, camp.c.created_at).desc())
+    )
+    with engine.connect() as c:
+        return [dict(r._mapping) for r in c.execute(query)]
+
+
+def status_counts(engine: Engine, campaign_id: int) -> dict[str, int]:
+    r = recipients_table
+    with engine.connect() as c:
+        return dict(c.execute(select(r.c.status, func.count()).where(r.c.campaign_id == campaign_id)
+                              .group_by(r.c.status)).all())
 
 
 def install(app, templates: Jinja2Templates) -> None:
@@ -313,8 +344,13 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         return templates.TemplateResponse(request, "campaign_draft.html", context, status_code=status)
 
     @router.get("")
-    def index(request: Request):
-        return templates.TemplateResponse(request, "campaign_list.html", {"drafts": list_drafts(request.app.state.engine)})
+    def index(request: Request, tab: str = "sent"):
+        """Tab "Đã gửi" (mặc định): đợt đã bấm gửi; tab "Nháp": đợt đang soạn."""
+        engine = request.app.state.engine
+        drafts = list_drafts(engine)
+        context = {"tab": "drafts" if tab == "drafts" else "sent", "drafts": drafts,
+                   "launched": list_launched(engine) if tab != "drafts" else []}
+        return templates.TemplateResponse(request, "campaign_list.html", context)
 
     def step1_page(request: Request, error: str | None = None, status: int = 200):
         context = {"mail_templates": list_templates(request.app.state.engine), "error": error}
@@ -364,14 +400,51 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         return RedirectResponse(f"/campaigns/{new_id}", status_code=303)
 
     @router.get("/{campaign_id:int}")
-    def show(request: Request, campaign_id: int, step: int | None = None, i: int = 1):
+    def show(request: Request, campaign_id: int, step: int | None = None, i: int = 1,
+             filter_status: Annotated[str | None, Query(alias="status")] = None):
         """Mở lại nháp → đúng bước đang làm; `?step=` để quay lại bước trước, `?i=` người nhận đang xem trước."""
         campaign = get_campaign(request.app.state.engine, campaign_id)
-        if campaign["status"] != DRAFT:  # đã bấm gửi: chỉ xem trạng thái (trang theo dõi đầy đủ ở #16)
-            snapshot = campaign["course_snapshot"]
-            course = moodle.snapshot_values(snapshot) if snapshot else None
-            return templates.TemplateResponse(request, "campaign_status.html", {"campaign": campaign, "course": course})
+        if campaign["status"] != DRAFT:  # đã bấm gửi: trang theo dõi (SPEC 4.3)
+            return status_page(request, campaign, filter_status, i)
         return draft_page(request, campaign, step, preview_index=i)
+
+    PAGE_SIZE = 100
+
+    def status_page(request: Request, campaign: dict, filter_status: str | None, i: int):
+        engine, r = request.app.state.engine, recipients_table
+        snapshot = campaign["course_snapshot"]
+        where = [r.c.campaign_id == campaign["id"]]
+        if filter_status in RECIPIENT_STATUS_LABELS:
+            where.append(r.c.status == filter_status)
+        with engine.connect() as c:
+            people = c.execute(select(r.c.email, r.c.row_number, r.c.status, r.c.attempts, r.c.last_error, r.c.sent_at)
+                               .where(*where).order_by(r.c.row_number).limit(PAGE_SIZE)).all()
+            shown = c.execute(select(r.c.email, r.c.data).where(r.c.campaign_id == campaign["id"],
+                                                                r.c.status.in_(("sent", "pending", "sending", "failed")))
+                              .order_by(r.c.row_number).offset(max(i, 1) - 1).limit(1)).first()
+        mail, mail_error = None, None
+        if shown and campaign["subject_snapshot"]:  # xem lại mail từ bản chụp — đúng như đã/sẽ gửi
+            settings = request.app.state.settings
+            try:
+                mail = render_recipient({"subject": campaign["subject_snapshot"], "html": campaign["html_snapshot"]},
+                                        {"mapping": campaign["mapping_snapshot"], "course_snapshot": snapshot}, shown.data,
+                                        unsubscribe.url_for(settings.app_base_url, shown.email, settings.secret_key))
+            except (render.MissingValues, render.TemplateError) as e:
+                mail_error = str(e)
+        context = {
+            "campaign": campaign, "course": moodle.snapshot_values(snapshot) if snapshot else None,
+            "counts": status_counts(engine, campaign["id"]), "labels": RECIPIENT_STATUS_LABELS,
+            "people": people, "filter_status": filter_status, "page_size": PAGE_SIZE,
+            "mail": mail, "mail_error": mail_error, "mail_email": shown.email if shown else None, "mail_i": max(i, 1),
+        }
+        return templates.TemplateResponse(request, "campaign_status.html", context)
+
+    @router.get("/{campaign_id:int}/progress")
+    def progress(request: Request, campaign_id: int):
+        """Số liệu cho trang theo dõi tự cập nhật (polling)."""
+        campaign = get_campaign(request.app.state.engine, campaign_id)
+        return {"status": campaign["status"], "total": campaign["total"], "sent": campaign["sent"],
+                "failed": campaign["failed"], "counts": status_counts(request.app.state.engine, campaign_id)}
 
     def save_course(request: Request, campaign: dict, course_id: int, *conditions):
         client = request.app.state.moodle
@@ -548,7 +621,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         return back
 
     @router.post("/{campaign_id:int}/launch")
-    def launch(request: Request, campaign_id: int, confirm_count: Annotated[str, Form()] = "",
+    def launch(request: Request, campaign_id: int, user: CurrentUser, confirm_count: Annotated[str, Form()] = "",
                reply_to: Annotated[str, Form()] = "", send_at: Annotated[str, Form()] = ""):
         """Xác nhận gửi ngay / hẹn giờ: kiểm tra lại, đối chiếu lần gửi thử, chụp nội dung, xếp hàng (SPEC 4.2 bước 6).
 
@@ -599,7 +672,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
                 c.execute(r.update().where(r.c.campaign_id == campaign_id, r.c.status == "pending", r.c.id.not_in(keep))
                           .values(status="skipped", last_error="dev mode"))
                 pending = min(pending, settings.dev_max_per_campaign)
-            update_draft(request, campaign_id, conn=c, status="scheduled", scheduled_at=when, total=pending,
+            update_draft(request, campaign_id, conn=c, status="scheduled", scheduled_at=when, total=pending, sent_by=user,
                          subject_snapshot=template["subject"], html_snapshot=template["html"],
                          mapping_snapshot=campaign["mapping"], reply_to=reply_to or settings.mail_reply_to or None)
         return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)

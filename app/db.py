@@ -45,6 +45,7 @@ campaigns = Table(
     Column("env", Text, nullable=False),
     Column("created_by", Text),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
+    Column("sent_by", Text),
     Column("upload_name", Text),
     Column("upload_sheet", Text),
     Column("upload_columns", JSON),

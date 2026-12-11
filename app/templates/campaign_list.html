@@ -1,9 +1,23 @@
 {% extends "base.html" %}
 {% import "components.html" as ui %}
 {% block title %}Đợt gửi · MailTools{% endblock %}
+{% block head %}
+<style>
+  .progress { display: flex; align-items: center; gap: var(--s-2); min-width: 9rem; }
+  .bar { flex: 1; height: 8px; background: var(--canvas); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--primary); }
+  .progress small { font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
+</style>
+{% endblock %}
 {% block content %}
 <h1>Đợt gửi</h1>
-<div class="tabs"><strong>Nháp</strong><a class="btn push" href="/campaigns/new">+ Tạo đợt gửi</a></div>
+<div class="tabs">
+  {% if tab == "drafts" %}<a href="/campaigns">Đã gửi / đang gửi</a><strong>Nháp ({{ drafts | length }})</strong>
+  {% else %}<strong>Đã gửi / đang gửi</strong><a href="/campaigns?tab=drafts">Nháp ({{ drafts | length }})</a>{% endif %}
+  <a class="btn push" href="/campaigns/new">+ Tạo đợt gửi</a>
+</div>
+
+{% if tab == "drafts" %}
 {% if drafts %}
 <div class="table-wrap">
 <table class="list">
@@ -24,5 +38,33 @@
 </div>
 {% else %}
 <div class="card"><p>Chưa có đợt gửi nháp nào.</p><a class="btn" href="/campaigns/new">Tạo đợt gửi</a></div>
+{% endif %}
+
+{% else %}
+{% if launched %}
+<div class="table-wrap">
+<table class="list">
+  <thead><tr><th>Tên</th><th>Khoá học</th><th>Người gửi</th><th>Thời điểm</th><th>Trạng thái</th><th>Tiến độ</th><th class="num">Địa chỉ hỏng</th><th class="num">Lỗi</th></tr></thead>
+  <tbody>
+  {% for c in launched %}
+    {% set pct = (100 * c.delivered / c.total) | round | int if c.total else 0 %}
+    <tr>
+      <td><a href="/campaigns/{{ c.id }}">{{ c.name }}</a>{% if c.env == "dev" %} <span class="muted">(dev)</span>{% endif %}</td>
+      <td>{{ c.course_snapshot.fields.course_fullname if c.course_snapshot else "" }}</td>
+      <td>{{ c.sent_by or c.created_by or "" }}</td>
+      <td>{{ (c.started_at or c.scheduled_at) | vn_datetime }}</td>
+      <td>{{ ui.badge(c.status) }}</td>
+      <td><div class="progress"><div class="bar" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Đã gửi {{ c.delivered }}/{{ c.total }}"><span style="width:{{ pct }}%"></span></div><small>{{ c.delivered }}/{{ c.total }}</small></div></td>
+      <td class="num">{{ c.bounced }}</td>
+      <td class="num">{{ c.failed }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">“Đã gửi” = Amazon SES đã nhận mail; mail tới địa chỉ không tồn tại sẽ chuyển sang “Địa chỉ hỏng” sau đó.</p>
+{% else %}
+<div class="card"><p>Chưa gửi đợt nào.{% if drafts %} Có {{ drafts | length }} đợt đang soạn ở tab <a href="/campaigns?tab=drafts">Nháp</a>.{% endif %}</p><a class="btn" href="/campaigns/new">Tạo đợt gửi</a></div>
+{% endif %}
 {% endif %}
 {% endblock %}
