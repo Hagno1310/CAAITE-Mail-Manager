@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% import "components.html" as ui %}
 {% block title %}Đợt gửi · MailTools{% endblock %}
 {% block content %}
 <h1>Đợt gửi</h1>
-<p><strong>Nháp</strong> · <a href="/campaigns/new">+ Tạo đợt gửi</a></p>
+<div class="tabs"><strong>Nháp</strong><a class="btn push" href="/campaigns/new">+ Tạo đợt gửi</a></div>
 {% if drafts %}
+<div class="table-wrap">
 <table class="list">
   <thead><tr><th>Tên</th><th>Mẫu mail</th><th>Khoá học</th><th>Người tạo</th><th>Tạo lúc</th><th></th></tr></thead>
   <tbody>
@@ -14,16 +16,13 @@
       <td>{{ d.course_snapshot.fields.course_fullname if d.course_snapshot else "(chưa chọn)" }}</td>
       <td>{{ d.created_by or "" }}</td>
       <td>{{ d.created_at | vn_datetime }}</td>
-      <td>
-        <form method="post" action="/campaigns/{{ d.id }}/delete" onsubmit="return confirm('Xoá hẳn nháp này?')">
-          <button type="submit">Xoá</button>
-        </form>
-      </td>
+      <td>{{ ui.action("/campaigns/%d/delete" % d.id, "Xoá", "danger", confirm="Xoá hẳn nháp này?", small=True) }}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
-<p>Chưa có đợt gửi nháp nào.</p>
+<div class="card"><p>Chưa có đợt gửi nháp nào.</p><a class="btn" href="/campaigns/new">Tạo đợt gửi</a></div>
 {% endif %}
 {% endblock %}

@@ -1,7 +1,11 @@
 {% extends "base.html" %}
+{% import "components.html" as ui %}
 {% block title %}Đăng nhập · MailTools{% endblock %}
 {% block content %}
-<h1>Đăng nhập</h1>
-{% if error %}<p role="alert" style="color:#c62828">{{ error }}</p>{% endif %}
-<p><a href="/login/google">Đăng nhập bằng Google</a></p>
+<div class="card narrow">
+  <h1>Đăng nhập</h1>
+  {{ ui.alert(error) }}
+  <p class="muted">Dùng tài khoản Google đã được cấp quyền.</p>
+  <a class="btn" href="/login/google">Đăng nhập bằng Google</a>
+</div>
 {% endblock %}

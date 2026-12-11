@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% import "components.html" as ui %}
+{% block main_class %} class="wide"{% endblock %}
 {% block title %}{{ tpl.name or "Mẫu mail mới" }} · MailTools{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -8,34 +10,30 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
 <style>
-  main { max-width: none; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-  .CodeMirror, iframe.preview { height: 70vh; border: 1px solid #ccc; width: 100%; box-sizing: border-box; }
-  .errors li { color: #c62828; } .warnings li { color: #8a6d00; }
-  label { display: block; margin: .5rem 0 .2rem; font-weight: 600; }
-  input[type=text] { width: 100%; padding: .3rem; box-sizing: border-box; }
-  .vars code { background: #eef; padding: 0 .3rem; margin-right: .3rem; }
+  .CodeMirror, iframe.preview { height: 70vh; border: 1px solid var(--line); border-radius: var(--radius); width: 100%; background: var(--surface); font-size: 13px; }
+  ul.errors:empty, ul.warnings:empty { display: none; }
+  ul.errors, ul.warnings { list-style: none; padding-left: var(--s-3); }
+  .vars code { margin-right: var(--s-1); }
 </style>
 {% endblock %}
 {% block content %}
-<p><a href="/templates">← Mẫu mail</a></p>
+{{ ui.back("/templates", "Mẫu mail") }}
 <h1>{{ tpl.name or "Mẫu mail mới" }}</h1>
-{% if tpl.archived_at %}<p><strong>Mẫu này đã lưu trữ</strong> — không hiện trong danh sách chọn khi tạo đợt gửi.</p>{% endif %}
-<ul class="errors" id="errors">{% for e in check.errors %}<li>{{ e }}</li>{% endfor %}</ul>
-<ul class="warnings" id="warnings">{% for w in check.warnings %}<li>⚠ {{ w }}</li>{% endfor %}</ul>
+{% if tpl.archived_at %}{{ ui.alert("Mẫu này đã lưu trữ — không hiện trong danh sách chọn khi tạo đợt gửi.", "warning") }}{% endif %}
+<ul class="errors error" id="errors" role="alert">{% for e in check.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+<ul class="warnings warning" id="warnings">{% for w in check.warnings %}<li>⚠ {{ w }}</li>{% endfor %}</ul>
 <form method="post" action="{{ '/templates/%d' % tpl.id if tpl.id else '/templates' }}" enctype="multipart/form-data">
-  <label for="name">Tên mẫu</label>
-  <input type="text" id="name" name="name" value="{{ tpl.name }}" required>
-  <label for="subject">Tiêu đề mail</label>
-  <input type="text" id="subject" name="subject" value="{{ tpl.subject }}" required>
-  <label for="file">Import file .html (thay toàn bộ nội dung bên dưới)</label>
-  <input type="file" id="file" name="file" accept=".html,.htm,text/html">
-  <p class="vars" id="vars">Biến: {% for v in check.variables %}<code>{{ v }}</code>{% else %}(chưa có){% endfor %}</p>
   <div class="cols">
-    <div><label for="html">HTML</label><textarea id="html" name="html">{{ tpl.html }}</textarea></div>
-    <div><label>Xem trước (dữ liệu mẫu)</label><iframe class="preview" id="preview" sandbox title="Xem trước mail"></iframe></div>
+    {{ ui.field("name", "Tên mẫu", tpl.name, attrs={"class": "w-md", "required": true}) }}
+    {{ ui.field("subject", "Tiêu đề mail", tpl.subject, attrs={"class": "w-md", "required": true}) }}
   </div>
-  <p><button type="submit">Lưu</button></p>
+  {{ ui.field("file", "Import file .html (thay toàn bộ nội dung bên dưới)", type="file", attrs={"accept": ".html,.htm,text/html"}) }}
+  <p class="vars muted" id="vars">Biến: {% for v in check.variables %}<code>{{ v }}</code>{% else %}(chưa có){% endfor %}</p>
+  <div class="cols">
+    <div class="field"><label for="html">HTML</label><textarea id="html" name="html">{{ tpl.html }}</textarea></div>
+    <div class="field"><label for="preview">Xem trước (dữ liệu mẫu)</label><iframe class="preview" id="preview" sandbox title="Xem trước mail"></iframe></div>
+  </div>
+  <button type="submit">Lưu mẫu mail</button>
 </form>
 <script>
   const editor = CodeMirror.fromTextArea(document.getElementById("html"), { mode: "htmlmixed", lineNumbers: true, lineWrapping: true });

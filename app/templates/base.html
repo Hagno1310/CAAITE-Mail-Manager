@@ -4,22 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}MailTools{% endblock %}</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; color: #1a1a1a; }
-    .dev-banner { background: #c62828; color: #fff; padding: .5rem 1rem; font-weight: 600; text-align: center; }
-    header, main { padding: 1rem 1.5rem; max-width: 72rem; margin: 0 auto; }
-    header { border-bottom: 1px solid #ddd; }
-    table.list { border-collapse: collapse; width: 100%; }
-    table.list th, table.list td { border-bottom: 1px solid #ddd; padding: .4rem; text-align: left; }
-  </style>
+  <link rel="icon" href="/static/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@600;700&family=Work+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/static/site.css">
   {% block head %}{% endblock %}
 </head>
 <body>
-  {% if settings.is_dev %}<div class="dev-banner" role="alert">DEV MODE — mail không tới người nhận thật</div>{% endif %}
-  <header>
-    <strong>MailTools</strong> · Trung tâm Đào tạo chuyên sâu AI
-    {% set user = signed_in_email(request) %}{% if user %}<nav style="display:inline;margin-left:1rem"><a href="/campaigns">Đợt gửi</a> · <a href="/templates">Mẫu mail</a></nav><form method="post" action="/logout" style="float:right">{{ user }} <button type="submit">Đăng xuất</button></form>{% endif %}
+  {% if settings.is_dev %}<div class="dev-banner" role="alert">DEV MODE — mail không tới người nhận thật (mọi mail về {{ settings.dev_mail_redirect }})</div>{% endif %}
+  <header class="site-header">
+    <div class="inner">
+      <a class="brand" href="/"><img src="/static/logo.png" alt="CAAITE"><strong>MailTools</strong><span>Trung tâm Đào tạo chuyên sâu AI</span></a>
+      {% set user = signed_in_email(request) %}
+      {% if user %}
+      {% set path = request.url.path %}
+      <nav class="site-nav" aria-label="Chính">
+        <a href="/campaigns"{% if path.startswith("/campaigns") %} aria-current="page"{% endif %}>Đợt gửi</a>
+        <a href="/templates"{% if path.startswith("/templates") %} aria-current="page"{% endif %}>Mẫu mail</a>
+      </nav>
+      <form class="site-user" method="post" action="/logout">{{ user }} <button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
+      {% endif %}
+    </div>
   </header>
-  <main>{% block content %}{% endblock %}</main>
+  <main{% block main_class %}{% endblock %}>{% block content %}{% endblock %}</main>
 </body>
 </html>

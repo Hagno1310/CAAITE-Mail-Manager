@@ -1,0 +1,33 @@
+{# Component dùng chung (DESIGN.md mục 5). Dùng: {% import "components.html" as ui %} rồi {{ ui.alert(...) }}. #}
+
+{% macro alert(message, kind="error") -%}
+{% if message %}<p class="{{ kind }}" role="{{ 'alert' if kind in ('error', 'warning') else 'status' }}">{{ message }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro back(url, label) -%}
+<a class="back" href="{{ url }}">← {{ label }}</a>
+{%- endmacro %}
+
+{# Nút POST một phát (Xoá, Lưu trữ, Tạm dừng…). kind: primary | secondary | danger #}
+{% macro action(url, label, kind="secondary", confirm=None, small=False) -%}
+<form class="inline" method="post" action="{{ url }}"{% if confirm %} onsubmit='return confirm({{ confirm | tojson }})'{% endif %}>
+  <button type="submit" class="{{ 'btn-' ~ kind if kind != 'primary' else '' }}{{ ' btn-sm' if small }}">{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{% set STATUS_LABELS = {"draft": "Nháp", "scheduled": "Đang chờ gửi", "sending": "Đang gửi", "paused": "Tạm dừng",
+                        "done": "Đã gửi xong", "cancelled": "Đã huỷ"} %}
+
+{% macro badge(status) -%}
+<span class="badge badge-{{ status }}">{{ STATUS_LABELS.get(status, status) }}</span>
+{%- endmacro %}
+
+{# Ô nhập có nhãn phía trên. `attrs`: thuộc tính thêm, vd. {"required": True, "size": 40}. #}
+{% macro field(name, label, value="", type="text", hint=None, id=None, attrs={}) -%}
+{% set id = id or name | replace("_", "-") %}
+<div class="field">
+  <label for="{{ id }}">{{ label }}</label>
+  <input id="{{ id }}" name="{{ name }}" value="{{ value }}" type="{{ type }}"{% for k, v in attrs.items() %}{% if v is sameas true %} {{ k }}{% elif v is not sameas false %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>
+  {% if hint %}<span class="hint">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}

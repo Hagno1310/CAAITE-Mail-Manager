@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import create_engine, text
 
@@ -36,6 +37,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     app.state.settings = settings
     app.state.engine = engine
 
+    app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")  # CSS, logo
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
     templates.env.globals["settings"] = settings
     templates.env.filters["vn_datetime"] = render.format_datetime

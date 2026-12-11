@@ -18,7 +18,7 @@ log = logging.getLogger("mailtools")
 now = time.time  # test thay được để kiểm tra hết hạn
 
 # Mặc định chặn: chỉ các đường dẫn này không cần đăng nhập (đường dẫn và mọi thứ bên dưới nó).
-PUBLIC_PATHS = ("/login", "/auth/callback", "/healthz", "/unsubscribe", "/webhooks/ses", "/public/course-images")
+PUBLIC_PATHS = ("/login", "/auth/callback", "/healthz", "/unsubscribe", "/webhooks/ses", "/public/course-images", "/static")
 
 
 def is_public(path: str) -> bool:

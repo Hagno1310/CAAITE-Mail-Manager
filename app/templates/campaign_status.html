@@ -1,42 +1,46 @@
 {% extends "base.html" %}
+{% import "components.html" as ui %}
 {% block title %}{{ campaign.name }} · MailTools{% endblock %}
 {% block content %}
-<p><a href="/campaigns">← Đợt gửi</a></p>
-<h1>{{ campaign.name }}</h1>
-{% if course %}<p>Khoá học: <strong>{{ course.course_fullname }}</strong></p>{% endif %}
-{% set labels = {"scheduled": "Đang chờ gửi", "sending": "Đang gửi", "paused": "Tạm dừng", "done": "Đã gửi xong", "cancelled": "Đã huỷ"} %}
-<p><strong>{{ labels.get(campaign.status, campaign.status) }}</strong>{% if campaign.env == "dev" %} <span class="muted">(chế độ dev)</span>{% endif %}</p>
+{{ ui.back("/campaigns", "Đợt gửi") }}
+<h1>{{ campaign.name }} {{ ui.badge(campaign.status) }}</h1>
+{% if course %}<p>Khoá học: <strong>{{ course.course_fullname }}</strong>{% if campaign.env == "dev" %} <span class="muted">· chế độ dev</span>{% endif %}</p>{% endif %}
+
 {% if campaign.status == "scheduled" and campaign.scheduled_at and not campaign.started_at %}
-<p>Hẹn gửi lúc <strong>{{ campaign.scheduled_at | vn_datetime }}</strong> (giờ Việt Nam). Nếu đang có đợt khác gửi thì chờ đợt đó xong.</p>
+{{ ui.alert("Hẹn gửi lúc %s (giờ Việt Nam). Nếu đang có đợt khác gửi thì chờ đợt đó xong." % (campaign.scheduled_at | vn_datetime), "notice") }}
 {% endif %}
+{% if campaign.status_note %}{{ ui.alert(campaign.status_note, "warning" if campaign.status == "paused" else "error") }}{% endif %}
 {% if campaign.status == "paused" and campaign.status_note == "Quá giờ hẹn" %}
 <p>Giờ hẹn ban đầu: {{ campaign.scheduled_at | vn_datetime }}. Bấm <strong>Tiếp tục</strong> để gửi ngay, hoặc <strong>Huỷ hẹn</strong> để về nháp.</p>
 {% endif %}
-{% if campaign.status_note %}<p class="error" role="alert">{{ campaign.status_note }}</p>{% endif %}
-<table class="list">
-  <tr><th>Tổng</th><td>{{ campaign.total }}</td></tr>
-  <tr><th>Đã gửi</th><td>{{ campaign.sent }}</td></tr>
-  <tr><th>Lỗi</th><td>{{ campaign.failed }}</td></tr>
-  {% if campaign.started_at %}<tr><th>Bắt đầu</th><td>{{ campaign.started_at | vn_datetime }}</td></tr>{% endif %}
-  {% if campaign.finished_at %}<tr><th>Xong</th><td>{{ campaign.finished_at | vn_datetime }}</td></tr>{% endif %}
-</table>
-<p>
-  {% if campaign.status in ("scheduled", "paused") and not campaign.started_at %}
-  <form method="post" action="/campaigns/{{ campaign.id }}/unschedule" style="display:inline"><button type="submit">Huỷ hẹn (về nháp)</button></form>
-  {% endif %}
+
+<div class="card">
+  <dl class="facts">
+    <dt>Tổng</dt><dd>{{ campaign.total }}</dd>
+    <dt>Đã gửi</dt><dd>{{ campaign.sent }}</dd>
+    <dt>Lỗi</dt><dd>{{ campaign.failed }}</dd>
+    {% if campaign.started_at %}<dt>Bắt đầu</dt><dd>{{ campaign.started_at | vn_datetime }}</dd>{% endif %}
+    {% if campaign.finished_at %}<dt>Xong</dt><dd>{{ campaign.finished_at | vn_datetime }}</dd>{% endif %}
+  </dl>
+</div>
+
+<div class="actions">
   {% if campaign.status == "sending" or (campaign.status == "scheduled" and campaign.started_at) %}
-  <form method="post" action="/campaigns/{{ campaign.id }}/pause" style="display:inline"><button type="submit">Tạm dừng</button></form>
+    {{ ui.action("/campaigns/%d/pause" % campaign.id, "Tạm dừng") }}
   {% endif %}
   {% if campaign.status == "paused" %}
-  <form method="post" action="/campaigns/{{ campaign.id }}/resume" style="display:inline"><button type="submit">Tiếp tục</button></form>
+    {{ ui.action("/campaigns/%d/resume" % campaign.id, "Tiếp tục", "primary") }}
   {% endif %}
   {% if campaign.failed and campaign.status in ("done", "paused") %}
-  <form method="post" action="/campaigns/{{ campaign.id }}/retry-failed" style="display:inline"><button type="submit">Gửi lại mail lỗi ({{ campaign.failed }})</button></form>
+    {{ ui.action("/campaigns/%d/retry-failed" % campaign.id, "Gửi lại mail lỗi (%d)" % campaign.failed) }}
+  {% endif %}
+  {% if campaign.status in ("scheduled", "paused") and not campaign.started_at %}
+    {{ ui.action("/campaigns/%d/unschedule" % campaign.id, "Huỷ hẹn (về nháp)") }}
   {% endif %}
   {% if campaign.status in ("scheduled", "sending", "paused") %}
-  <form method="post" action="/campaigns/{{ campaign.id }}/cancel" style="display:inline"
-        onsubmit="return confirm('Huỷ đợt gửi? Người nhận chưa được gửi sẽ không nhận mail.')"><button type="submit">Huỷ đợt gửi</button></form>
+    {{ ui.action("/campaigns/%d/cancel" % campaign.id, "Huỷ đợt gửi", "danger",
+                 confirm="Huỷ đợt gửi? Người nhận chưa được gửi sẽ không nhận mail.") }}
   {% endif %}
-</p>
-<p class="muted">Tạm dừng / huỷ có hiệu lực trong vài giây. Trang theo dõi chi tiết: #16. Tải lại trang để cập nhật số liệu.</p>
+</div>
+<p class="muted">Tạm dừng / huỷ có hiệu lực trong vài giây. Tải lại trang để cập nhật số liệu.</p>
 {% endblock %}
