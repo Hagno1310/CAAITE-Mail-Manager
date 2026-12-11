@@ -21,6 +21,7 @@
       {% if user %}
       {% set path = request.url.path %}
       <nav class="site-nav" aria-label="Chính">
+        <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>Hướng dẫn</a>
         <a href="/campaigns"{% if path.startswith("/campaigns") %} aria-current="page"{% endif %}>Đợt gửi</a>
         <a href="/templates"{% if path.startswith("/templates") %} aria-current="page"{% endif %}>Mẫu mail</a>
       </nav>

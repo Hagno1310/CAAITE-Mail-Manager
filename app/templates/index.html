@@ -1,10 +1,96 @@
 {% extends "base.html" %}
+{% block title %}Hướng dẫn · MailTools{% endblock %}
+{% block head %}
+<style>
+  .hero { display: flex; justify-content: space-between; align-items: center; gap: var(--s-5); flex-wrap: wrap; margin-bottom: var(--s-5); }
+  .hero h1 { margin: 0 0 var(--s-2); }
+  .hero p { margin: 0; color: var(--ink-2); max-width: 40rem; }
+  .hero .btn { min-height: 44px; font-size: 16px; padding: 0 20px; }
+  .prep { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--s-4); }
+  .prep .card { margin: 0; }
+  .prep h3 { margin-top: 0; }
+  .prep ul { margin: 0; padding-left: var(--s-5); }
+  .prep li { margin-bottom: var(--s-1); }
+  .toc { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; padding: 0; margin: 0 0 var(--s-6); }
+  .toc a { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); text-decoration: none; font-size: 14px; }
+  .guide-step { display: grid; grid-template-columns: minmax(16rem, 2fr) 3fr; gap: var(--s-5); align-items: start;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s-5); margin-bottom: var(--s-4); scroll-margin-top: var(--s-4); }
+  .guide-step h2 { margin-top: 0; display: flex; align-items: center; gap: var(--s-3); }
+  .guide-step .num { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: var(--primary); color: #fff; font: 700 16px var(--font); flex: none; }
+  .guide-step img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .guide-step .tip { margin-top: var(--s-3); font-size: 14px; }
+  @media (max-width: 900px) { .guide-step { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
 {% block content %}
-<h1>MailTools</h1>
-<p>Gửi mail giới thiệu khoá học tới sinh viên, giảng viên PTIT.</p>
-<div class="actions">
-  <a class="btn" href="/campaigns/new">Tạo đợt gửi</a>
-  <a class="btn btn-secondary" href="/campaigns">Xem đợt gửi</a>
-  <a class="btn btn-secondary" href="/templates">Mẫu mail</a>
+<div class="hero">
+  <div>
+    <h1>Gửi mail giới thiệu khoá học trong 7 bước</h1>
+    <p>MailTools gửi mail tới hàng nghìn sinh viên, giảng viên PTIT, mỗi người một mail có tên riêng, kèm thông tin khoá học lấy thẳng từ Moodle. Làm lần lượt từ trên xuống — không cần biết kỹ thuật.</p>
+  </div>
+  <a class="btn" href="/campaigns/new">Tạo đợt gửi mới →</a>
 </div>
+
+<h2>Chuẩn bị trước khi gửi</h2>
+<div class="prep">
+  <div class="card">
+    <h3>File Excel người nhận</h3>
+    <ul>
+      <li>Dòng đầu tiên là <strong>tên cột</strong>, ví dụ: <code>Email</code>, <code>Họ và tên</code>.</li>
+      <li>Có một cột chứa <strong>email</strong>. Các cột khác (họ tên, lớp…) dùng để chào riêng từng người.</li>
+      <li>Tối đa 10.000 người một lần. Dùng file .xlsx hoặc .csv.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Mẫu mail</h3>
+    <ul>
+      <li>Làm một lần, dùng lại cho nhiều đợt gửi — xem <a href="#mau-mail">hướng dẫn bên dưới</a>.</li>
+      <li>Thẻ khoá học (tên, ngày khai giảng, ảnh) tự lấy từ Moodle — không cần gõ.</li>
+      <li>Dùng lại cho nhiều đợt gửi; xem trước ngay bên phải khi gõ.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>An toàn</h3>
+    <ul>
+      <li>Phải <strong>gửi thử</strong> cho chính mình trước khi gửi thật.</li>
+      <li>Người đã huỷ nhận mail tự động bị loại, không bao giờ nhận lại.</li>
+      <li>Đang gửi vẫn bấm <strong>Tạm dừng</strong> hoặc <strong>Huỷ</strong> được.</li>
+    </ul>
+  </div>
+</div>
+
+<section class="guide-step" id="mau-mail">
+  <div>
+    <h2><span class="num" aria-hidden="true">0</span>Trước tiên: tạo mẫu mail</h2>
+    <p>Vào <a href="/templates">Mẫu mail</a> → <strong>+ Tạo mẫu mail</strong>. Điền tiêu đề mail, tiêu đề lớn, lời chào và đoạn giới thiệu — khung bên phải hiện ngay mail sẽ trông thế nào.</p>
+    <p>Muốn chèn tên người nhận hay tên khoá học vào câu, bấm <strong>Chèn thông tin</strong> cạnh ô đó.</p>
+    <p class="tip muted"><strong>Mẹo:</strong> Thẻ khoá học (ảnh, tên, ngày khai giảng) và link huỷ nhận mail được thêm tự động.</p>
+  </div>
+  <img src="/static/guide/template.webp" alt="Màn tạo mẫu mail: các ô cần điền ở bên trái, xem trước mail ở bên phải" loading="lazy">
+</section>
+
+<h2>Các bước tạo một đợt gửi</h2>
+{% set steps = [
+  (1, "Chọn mẫu mail", "step-1", "Bấm Tạo đợt gửi, đặt tên (hoặc để trống) và chọn mẫu mail sẽ dùng.", "Tên đợt gửi chỉ để bạn tìm lại sau này, người nhận không thấy."),
+  (2, "Chọn khoá học", "step-2", "Gõ vài chữ tên khoá (không cần dấu) rồi chọn. Tên, ngày khai giảng, ảnh, link khoá học được lấy từ Moodle.", "Moodle vừa sửa thông tin khoá? Bấm “Lấy lại dữ liệu từ Moodle”."),
+  (3, "Tải lên danh sách người nhận", "step-3", "Chọn file Excel. Hệ thống đọc file và hiện vài dòng đầu để bạn kiểm tra đúng file chưa.", "File có nhiều trang tính thì hệ thống hỏi bạn dùng trang nào."),
+  (4, "Ghép thông tin vào mail", "step-4", "Cho biết mỗi chỗ trống trong mail lấy từ đâu: cột trong Excel, thông tin khoá học, hoặc nhập tay. Thường đã được tự ghép sẵn — chỉ cần kiểm tra và bấm Lưu.", "Lần sau dùng cùng mẫu mail, hệ thống nhớ cách ghép."),
+  (5, "Kiểm tra danh sách", "step-5", "Hệ thống tự loại email sai, email trùng và người đã huỷ nhận mail; báo dòng nào thiếu dữ liệu để bạn sửa trong Excel.", "Có thể tải file danh sách lỗi để sửa nhanh."),
+  (6, "Xem trước & gửi thử", "step-6", "Bấm ‹ › để xem mail của từng người. Gửi thử về hộp thư của bạn để xem trên Gmail thật.", "Đổi nội dung sau khi gửi thử thì phải gửi thử lại — để mail đi đúng như bạn đã xem."),
+  (7, "Xác nhận gửi", "step-7", "Gõ đúng số người nhận để xác nhận, chọn gửi ngay hoặc hẹn giờ (giờ Việt Nam).", "Sau khi bấm gửi, theo dõi tiến độ, tạm dừng hoặc huỷ ngay trên trang đợt gửi."),
+] %}
+<ul class="toc" aria-label="Đi tới bước">
+  {% for n, title, img, text, tip in steps %}<li><a href="#buoc-{{ n }}">{{ n }}. {{ title }}</a></li>{% endfor %}
+</ul>
+{% for n, title, img, text, tip in steps %}
+<section class="guide-step" id="buoc-{{ n }}">
+  <div>
+    <h2><span class="num" aria-hidden="true">{{ n }}</span>{{ title }}</h2>
+    <p>{{ text }}</p>
+    <p class="tip muted"><strong>Mẹo:</strong> {{ tip }}</p>
+  </div>
+  <img src="/static/guide/{{ img }}.webp" alt="Màn hình bước {{ n }}: {{ title }}" loading="lazy">
+</section>
+{% endfor %}
+<div class="actions"><a class="btn" href="/campaigns/new">Bắt đầu: tạo đợt gửi mới →</a></div>
 {% endblock %}

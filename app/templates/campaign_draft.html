@@ -58,7 +58,7 @@
 
 {% if current == 2 %}
 <section class="step current" id="step-2">
-<h2>Bước 2: chọn khoá học</h2>
+<h2>Bước 2: chọn khoá học <a class="help" href="/#buoc-2" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 2">?</a></h2>
 <p class="muted">Mail giới thiệu khoá học nào? Thông tin khoá học (tên, ngày khai giảng, ảnh…) lấy từ Moodle.</p>
 {% if course %}
 <div class="card">
@@ -123,7 +123,7 @@
 
 {% if current == 3 %}
 <section class="step current" id="step-3">
-<h2>Bước 3: danh sách người nhận</h2>
+<h2>Bước 3: danh sách người nhận <a class="help" href="/#buoc-3" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 3">?</a></h2>
 <p class="muted">Tải lên file Excel có cột email (và các cột như họ tên nếu mail có lời chào riêng).</p>
 {% if sheet_choice %}
 <div class="card">
@@ -171,7 +171,7 @@
 {% set missing_vars = variables | reject("in", mapping.variables) | list %}
 {% set complete = mapping.email_column and not missing_vars %}
 <section class="step current" id="step-4">
-<h2>Bước 4: ghép thông tin vào mail</h2>
+<h2>Bước 4: ghép thông tin vào mail <a class="help" href="/#buoc-4" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 4">?</a></h2>
 <p class="muted">Mỗi chỗ trống trong mail lấy nội dung từ đâu: một cột trong file Excel, thông tin khoá học, hoặc tự nhập.</p>
 <form method="post" action="/campaigns/{{ campaign.id }}/mapping">
   <details class="mapping card"{% if not complete or error %} open{% endif %}>
@@ -208,6 +208,15 @@
       </tbody>
     </table></div>
   </details>
+  <script>
+    // Ô "nhập tay" chỉ hiện khi chọn Nhập tay — bớt rối cho người dùng.
+    document.querySelectorAll('select[name^="var:"]').forEach((sel) => {
+      const box = document.querySelector(`input[name="fixed:${sel.name.slice(4)}"]`);
+      const sync = () => { box.hidden = sel.value !== "fixed"; if (!box.hidden) box.focus(); };
+      sel.addEventListener("change", sync);
+      box.hidden = sel.value !== "fixed";
+    });
+  </script>
   <div class="actions"><button type="submit">Lưu & kiểm tra danh sách →</button>
   {% if report %}<span class="muted">Đã lưu — lần sau dùng mẫu mail này sẽ tự ghép như vậy.</span>{% endif %}</div>
 </form>
@@ -218,7 +227,7 @@
 {% if current == 5 and report %}
 {% set shown = 20 %}
 <section class="step current" id="step-5">
-<h2>Bước 5: kiểm tra dữ liệu</h2>
+<h2>Bước 5: kiểm tra dữ liệu <a class="help" href="/#buoc-5" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 5">?</a></h2>
 <p><strong>{{ report.summary }}</strong></p>
 {% if out_of_date %}{{ ui.alert('Kết quả kiểm tra đã thay đổi (có người vừa huỷ nhận mail hoặc vừa được gửi mail) — bấm "Kiểm tra lại danh sách" để cập nhật.', "warning") }}{% endif %}
 {% macro problem_list(title, lines) %}
@@ -260,7 +269,7 @@
 
 {% if current == 6 %}
 <section class="step current" id="step-6">
-<h2 id="preview">Bước 6: xem trước & gửi thử</h2>
+<h2 id="preview">Bước 6: xem trước & gửi thử <a class="help" href="/#buoc-6" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 6">?</a></h2>
 <p class="muted">Đây đúng là mail từng người sẽ nhận. Gửi thử cho chính mình để xem trên hộp thư thật trước khi gửi.</p>
 <nav aria-label="Duyệt người nhận" class="preview-nav">
   {% if p.position > 1 %}<a href="{{ step_url }}6&i={{ p.position - 1 }}" aria-label="Người nhận trước">‹</a>{% else %}<span class="muted" aria-hidden="true">‹</span>{% endif %}
@@ -295,7 +304,7 @@
 
 {% if current == 7 %}
 <section class="step current" id="step-7">
-<h2 id="launch">Bước 7: xác nhận gửi</h2>
+<h2 id="launch">Bước 7: xác nhận gửi <a class="help" href="/#buoc-7" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 7">?</a></h2>
 <form method="post" action="/campaigns/{{ campaign.id }}/launch" class="card">
   <p>Mail có tiêu đề “<strong>{{ p.mail.subject if p.mail else template.subject }}</strong>” sẽ gửi tới <strong>{{ p.total }} người</strong>.</p>
   {{ ui.field("reply_to", "Email nhận phản hồi", campaign.reply_to or settings.mail_reply_to, type="email", hint="Người nhận bấm Trả lời sẽ gửi về địa chỉ này.", attrs={"class": "w-md"}) }}
