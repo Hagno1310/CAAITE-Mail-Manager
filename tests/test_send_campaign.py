@@ -311,7 +311,7 @@ def test_only_one_worker_can_hold_the_send_lock(client):
         assert first is not None
         assert worker._single_worker_lock(engine) is None
     finally:
-        first.close()
+        worker.release_worker_lock(first)
     second = worker._single_worker_lock(engine)
     assert second is not None
-    second.close()
+    worker.release_worker_lock(second)

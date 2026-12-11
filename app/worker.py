@@ -209,7 +209,7 @@ async def run(app, stop: threading.Event) -> None:
     try:
         await _loop(app, stop)
     finally:
-        await asyncio.to_thread(lock_conn.close)
+        await asyncio.to_thread(release_worker_lock, lock_conn)
 
 
 LOCK_RETRY_SECONDS = 30
@@ -229,6 +229,15 @@ def _single_worker_lock(engine: Engine):
     conn.close()
     log.warning("Worker: process khác đang giữ khoá gửi mail — process này chờ (ADR 0002: chỉ chạy 1 process)")
     return None
+
+
+def release_worker_lock(conn) -> None:
+    """Nhả khoá rồi trả kết nối: close() chỉ trả về pool, phiên Postgres (và khoá) vẫn còn."""
+    try:
+        conn.execute(select(func.pg_advisory_unlock(WORKER_LOCK_KEY)))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 async def _loop(app, stop: threading.Event) -> None:
