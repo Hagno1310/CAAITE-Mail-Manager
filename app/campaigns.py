@@ -1,5 +1,6 @@
 """Đợt gửi — wizard tạo đợt gửi nháp (SPEC mục 4.2): bước 1 mẫu mail, bước 2 khoá học, bước 3 người nhận, bước 4 map biến,
-bước 5 kiểm tra danh sách người nhận."""
+bước 5 kiểm tra danh sách người nhận,
+bước 6 xem trước mail từng người nhận."""
 
 from datetime import datetime
 from typing import Annotated
@@ -10,7 +11,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Engine, case, func, null, select
 
-from app import checks, course_images, mapping, moodle, recipients, render
+from app import checks, course_images, mapping, moodle, recipients, render, unsubscribe
 from app.auth import CurrentUser
 from app.db import campaign_recipients as recipients_table
 from app.db import campaign_rows as campaign_rows_table
@@ -60,10 +61,12 @@ def rows_summary(engine: Engine, campaign_id: int, preview_size: int = 5) -> tup
 
 
 def mapping_inputs(template: dict, campaign: dict) -> tuple[list[str], list[str], list[str]]:
-    """(biến cần map, cột Excel, trường khoá học) cho bước 4."""
+    """(biến cần map, cột Excel, trường khoá học có giá trị) cho bước 4."""
     variables = render.find_variables(template["subject"], template["html"]) - mapping.SYSTEM_VARIABLES
     snapshot = campaign["course_snapshot"]
-    return sorted(variables), campaign["upload_columns"] or [], sorted(snapshot["fields"]) if snapshot else []
+    # Trường khoá học trống (chưa đặt ngày, ảnh tải lỗi…) không chọn được: render sẽ báo thiếu giá trị.
+    course_fields = sorted(k for k, v in snapshot["fields"].items() if str(v).strip()) if snapshot else []
+    return sorted(variables), campaign["upload_columns"] or [], course_fields
 
 
 def check_recipients(conn, campaign: dict, mapping_: dict) -> tuple[checks.Report, dict[int, set[str]]]:
@@ -131,6 +134,37 @@ def mapping_gaps(engine: Engine, campaign: dict) -> list[str]:
     return mapping.gaps(campaign["mapping"], *mapping_inputs(get_template(engine, campaign["template_id"]), campaign))
 
 
+def render_recipient(subject: str, html: str, saved_mapping: dict, course_snapshot: dict,
+                     email: str, data: dict, settings) -> render.RenderedMail:
+    """Mail của một người nhận — một chỗ duy nhất cho xem trước, gửi thử và gửi thật (mail gửi đi giống hệt bản xem trước).
+
+    Lỗi: render.MissingValues / render.TemplateError.
+    """
+    values = mapping.values_for(saved_mapping, moodle.snapshot_values(course_snapshot), data)
+    return render.render_mail(subject, html, values, unsubscribe.url_for(settings.app_base_url, email, settings.secret_key))
+
+
+def preview_recipient(engine: Engine, campaign: dict, template: dict, settings, position: int) -> dict:
+    """Bước 6: mail của người nhận `pending` ở vị trí `position` (1-based, xếp theo dòng Excel)."""
+    r = recipients_table
+    pending = (r.c.campaign_id == campaign["id"], r.c.status == "pending")
+    with engine.connect() as c:
+        total = c.execute(select(func.count()).where(*pending)).scalar_one()
+        position = min(max(position, 1), total)
+        rec = c.execute(select(r.c.email, r.c.row_number, r.c.data).where(*pending)
+                        .order_by(r.c.row_number).offset(position - 1).limit(1)).first() if total else None
+    if rec is None:  # không còn ai (hoặc vừa "Kiểm tra lại" ở tab khác giữa hai câu lệnh)
+        return {"total": 0}
+    result = {"position": position, "total": total, "email": rec.email, "row_number": rec.row_number,
+              "mail": None, "error": None}
+    try:
+        result["mail"] = render_recipient(template["subject"], template["html"], campaign["mapping"],
+                                          campaign["course_snapshot"], rec.email, rec.data, settings)
+    except (render.MissingValues, render.TemplateError) as e:
+        result["error"] = str(e)
+    return result
+
+
 def build_router(templates: Jinja2Templates) -> APIRouter:
     router = APIRouter(prefix="/campaigns")
     table = campaigns_table
@@ -142,7 +176,8 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         return campaign
 
     def draft_page(request: Request, campaign: dict, step: int | None = None, *, error: str | None = None,
-                   status: int = 200, sheet_choice: dict | None = None, mapping_form: dict | None = None):
+                   status: int = 200, sheet_choice: dict | None = None, mapping_form: dict | None = None,
+                   preview_index: int = 1):
         """Trang nháp: các bước đã làm + bước đang làm (mặc định là wizard_step)."""
         engine = request.app.state.engine
         template = get_template(engine, campaign["template_id"])
@@ -175,12 +210,16 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             skip_sent = "skipped" in stored.values()
             # Danh sách chặn / lịch sử gửi đổi sau lần kiểm tra → người nhận đã lưu không còn khớp, phải kiểm tra lại.
             out_of_date = stored != recipient_statuses(report, already, skip_sent)
+        mail_preview = None
+        if report and not report.blocked and not out_of_date:  # chỉ người nhận đã qua bước 5
+            mail_preview = preview_recipient(engine, campaign, template, request.app.state.settings, preview_index)
         context = {
             "campaign": campaign,
             "report": report,
             "already_sent": already_sent,
             "skip_sent": skip_sent,
             "out_of_date": out_of_date,
+            "mail_preview": mail_preview,
             "variables": variables,
             "course_fields": course_fields,
             "mapping": mapping_form,
@@ -250,9 +289,9 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         return RedirectResponse(f"/campaigns/{new_id}", status_code=303)
 
     @router.get("/{campaign_id:int}")
-    def show(request: Request, campaign_id: int, step: int | None = None):
-        """Mở lại nháp → đúng bước đang làm; `?step=` để quay lại bước trước."""
-        return draft_page(request, get_campaign(request.app.state.engine, campaign_id), step)
+    def show(request: Request, campaign_id: int, step: int | None = None, i: int = 1):
+        """Mở lại nháp → đúng bước đang làm; `?step=` để quay lại bước trước, `?i=` người nhận đang xem trước."""
+        return draft_page(request, get_campaign(request.app.state.engine, campaign_id), step, preview_index=i)
 
     def save_course(request: Request, campaign: dict, course_id: int, *conditions):
         client = request.app.state.moodle

@@ -4,10 +4,16 @@ import time
 
 import pytest
 
-from tests.recipient_files import csv_bytes
-from tests.test_checks_route import MAP_FORM, client, mapped_draft, sql  # noqa: F401 — fixture client
-from tests.test_mail_templates import GOOD
+from tests.moodle_fakes import FakeMoodle, make_client
 from tests.test_campaigns import new_template
+from tests.test_checks_route import mapped_draft, sql
+from tests.test_mail_templates import GOOD
+
+
+@pytest.fixture
+def client(signed_in_client):
+    signed_in_client.app.state.moodle = make_client(FakeMoodle())
+    return signed_in_client
 
 
 def test_template_gets_new_variable_after_mapping_sends_user_back_to_step4(client):

@@ -107,3 +107,15 @@ def test_gaps_lists_what_a_saved_mapping_no_longer_covers():
     assert mapping.gaps(saved, ["ho_ten", "ten_khoa", "lop"], ["Họ và tên"], COURSE_FIELDS) == [
         "Chưa chọn cột email người nhận", "Biến ten_khoa chưa chọn nguồn", "Biến lop chưa chọn nguồn",
     ]
+
+
+def test_values_for_takes_each_variable_from_its_source():
+    saved = {"email_column": "Email", "variables": {
+        "ho_ten": {"source": "column", "value": "Họ và tên"},
+        "ten_khoa": {"source": "course", "value": "course_fullname"},
+        "hotline": {"source": "fixed", "value": "0912 345 678"},
+    }}
+    course = {"course_fullname": "AI cơ bản", "course_startdate": "01/02/2027"}
+    assert mapping.values_for(saved, course, {"ho_ten": "An"}) == {
+        "ho_ten": "An", "ten_khoa": "AI cơ bản", "hotline": "0912 345 678",
+    }

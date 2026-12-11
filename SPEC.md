@@ -366,7 +366,7 @@ Job hằng ngày (chạy trong worker): xoá `campaign_recipients` **và `campai
 | `POST /campaigns/{id}/upload` | Bước 3: upload .xlsx/.csv (≤ 10 MB, chặn trước khi đọc form); file nhiều sheet → trang chọn sheet |
 | `POST /campaigns/{id}/upload/sheet` | Chọn sheet (file giữ trong RAM tối đa 10 phút) |
 | `POST /campaigns/{id}/mapping` | Lưu map + chạy kiểm tra (mục 4.2 bước 5) |
-| `GET /campaigns/{id}/preview?i=` | Render mail cho người nhận thứ i |
+| `GET /campaigns/{id}?i=` | Trang nháp; bước 6 hiện mail của người nhận thứ i (trong iframe sandbox) |
 | `POST /campaigns/{id}/test` | Gửi thử |
 | `POST /campaigns/{id}/launch` | Xác nhận (body có `confirm_count`) + gửi ngay hoặc hẹn giờ |
 | `POST /campaigns/{id}/pause` · `/resume` · `/cancel` · `/retry-failed` | Điều khiển đợt gửi |

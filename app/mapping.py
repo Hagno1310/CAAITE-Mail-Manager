@@ -85,3 +85,19 @@ def gaps(saved: dict, variables, columns: list[str], course_fields) -> list[str]
     entries = saved.get("variables") or {}
     return errors + [f"Biến {var} chưa chọn nguồn" for var in variables
                      if not _still_valid(entries.get(var) or {}, columns, course_fields)]
+
+
+def values_for(saved: dict, course_values: dict, recipient_data: dict) -> dict:
+    """Giá trị các biến cho một người nhận — dùng chung cho xem trước, gửi thử và gửi thật.
+
+    `recipient_data` = campaign_recipients.data (biến lấy từ cột Excel); `course_values` = moodle.snapshot_values().
+    """
+    values = {}
+    for var, m in saved["variables"].items():
+        if m["source"] == "column":
+            values[var] = recipient_data.get(var)
+        elif m["source"] == "course":
+            values[var] = course_values.get(m["value"])
+        else:
+            values[var] = m["value"]
+    return values

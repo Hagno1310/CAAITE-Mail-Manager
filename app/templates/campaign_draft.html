@@ -6,6 +6,8 @@
   .muted { color: #666; } .error { color: #c62828; }
   #course-list { max-height: 22rem; overflow: auto; border: 1px solid #ddd; padding: .4rem; max-width: 46rem; }
   #course-list label { display: block; padding: .3rem; } #course-list label:hover { background: #f4f4f4; }
+  .preview-nav { font-size: 1.05rem; } .preview-nav a { padding: .2rem .6rem; text-decoration: none; font-size: 1.3rem; }
+  .mail-card { max-width: none; } iframe.mail-preview { width: 100%; height: 70vh; border: 1px solid #ccc; box-sizing: border-box; }
 </style>
 {% endblock %}
 {% block content %}
@@ -159,7 +161,7 @@
 </form>
 {% endif %}
 
-{% if report %}
+{% if report and step >= 5 %}
 {% set shown = 20 %}
 <h2>Bước 5: kiểm tra dữ liệu</h2>
 <p><strong>{{ report.summary }}</strong></p>
@@ -192,5 +194,27 @@
   <button type="submit">{{ "Lưu & kiểm tra lại" if already_sent else "Kiểm tra lại" }}</button>
   <span class="muted">(chạy lại khi danh sách chặn thay đổi)</span>
 </form>
+{% endif %}
+
+{% if mail_preview and step >= 5 %}
+<h2 id="preview">Bước 6: xem trước</h2>
+{% if not mail_preview.total %}
+<p class="error" role="alert">Không còn người nhận nào để gửi (tất cả đã bị loại hoặc bỏ qua).</p>
+{% else %}
+{% set p = mail_preview %}
+<nav aria-label="Duyệt người nhận" class="preview-nav">
+  {% if p.position > 1 %}<a href="/campaigns/{{ campaign.id }}?i={{ p.position - 1 }}#preview" aria-label="Người nhận trước">‹</a>{% else %}<span class="muted" aria-hidden="true">‹</span>{% endif %}
+  Người nhận {{ p.position }}/{{ p.total }}: <strong>{{ p.email }}</strong> <span class="muted">(dòng Excel số {{ p.row_number }})</span>
+  {% if p.position < p.total %}<a href="/campaigns/{{ campaign.id }}?i={{ p.position + 1 }}#preview" aria-label="Người nhận sau">›</a>{% else %}<span class="muted" aria-hidden="true">›</span>{% endif %}
+</nav>
+{% if p.error %}
+<p class="error" role="alert">Không render được mail cho người nhận này: {{ p.error }}</p>
+{% else %}
+<div class="card mail-card">
+  <p>Tiêu đề: <strong>{{ p.mail.subject }}</strong></p>
+  <iframe class="mail-preview" sandbox srcdoc="{{ p.mail.html }}" title="Mail gửi tới {{ p.email }}"></iframe>
+</div>
+{% endif %}
+{% endif %}
 {% endif %}
 {% endblock %}
