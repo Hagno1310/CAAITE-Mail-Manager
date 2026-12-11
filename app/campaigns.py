@@ -1,6 +1,6 @@
 """Đợt gửi — wizard tạo đợt gửi nháp (SPEC mục 4.2): bước 1 mẫu mail, bước 2 khoá học, bước 3 người nhận, bước 4 map biến,
 bước 5 kiểm tra danh sách người nhận,
-bước 6 xem trước mail từng người nhận và gửi thử."""
+bước 6 xem trước, gửi thử, xác nhận gửi."""
 
 import hashlib
 import json
@@ -326,7 +326,12 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
     @router.get("/{campaign_id:int}")
     def show(request: Request, campaign_id: int, step: int | None = None, i: int = 1):
         """Mở lại nháp → đúng bước đang làm; `?step=` để quay lại bước trước, `?i=` người nhận đang xem trước."""
-        return draft_page(request, get_campaign(request.app.state.engine, campaign_id), step, preview_index=i)
+        campaign = get_campaign(request.app.state.engine, campaign_id)
+        if campaign["status"] != DRAFT:  # đã bấm gửi: chỉ xem trạng thái (trang theo dõi đầy đủ ở #16)
+            snapshot = campaign["course_snapshot"]
+            course = moodle.snapshot_values(snapshot) if snapshot else None
+            return templates.TemplateResponse(request, "campaign_status.html", {"campaign": campaign, "course": course})
+        return draft_page(request, campaign, step, preview_index=i)
 
     def save_course(request: Request, campaign: dict, course_id: int, *conditions):
         client = request.app.state.moodle
@@ -495,6 +500,52 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             update_draft(request, campaign_id, conn=c, tested_at=func.now(), tested_by=user, test_hash=test_hash)
         request.session["flash_notice"] = f"Đã gửi thử tới {', '.join(addresses)}"
         return back
+
+    @router.post("/{campaign_id:int}/launch")
+    def launch(request: Request, campaign_id: int, confirm_count: Annotated[str, Form()] = "",
+               reply_to: Annotated[str, Form()] = ""):
+        """Xác nhận gửi ngay: kiểm tra lại, đối chiếu lần gửi thử, chụp nội dung, xếp hàng cho worker (SPEC 4.2 bước 6)."""
+        engine, settings = request.app.state.engine, request.app.state.settings
+        campaign = draft_or_409(request, campaign_id)
+        back = RedirectResponse(f"/campaigns/{campaign_id}#launch", status_code=303)
+
+        def refuse(message: str):
+            request.session["flash_error"] = message
+            return back
+
+        reply_to = reply_to.strip().lower()
+        if reply_to and not checks.EMAIL.fullmatch(reply_to):
+            return refuse("Reply-To không phải email hợp lệ")
+        if campaign["wizard_step"] < 5 or mapping_gaps(engine, campaign):
+            return refuse("Chưa gửi được: hoàn thành bước 4 (map biến) trước")
+        r = recipients_table
+        with engine.begin() as c:  # một transaction đã khoá nháp: kiểm tra lại → đối chiếu → chụp → xếp hàng
+            update_draft(request, campaign_id, conn=c, wizard_step=table.c.wizard_step)
+            report = save_recipients(c, campaign_id)
+            campaign = dict(c.execute(select(table).where(table.c.id == campaign_id)).mappings().one())
+            template = get_template(engine, campaign["template_id"])
+            if report.blocked:
+                return refuse("Chưa gửi được: còn dòng thiếu dữ liệu (bước 5)")
+            if not campaign["test_hash"]:
+                return refuse("Gửi thử ít nhất một lần trước khi gửi thật")
+            # Từ chối ở đây vẫn lưu kết quả kiểm tra lại (như "Kiểm tra lại"); chỉ bước chụp + xếp hàng bị bỏ.
+            if content_hash(c, campaign, template) != campaign["test_hash"]:
+                return refuse("Nội dung đã thay đổi kể từ lần gửi thử — gửi thử lại")
+            pending = c.execute(select(func.count()).where(r.c.campaign_id == campaign_id, r.c.status == "pending")).scalar_one()
+            if confirm_count.strip() != str(pending):
+                return refuse(f"Gõ đúng số người nhận ({pending}) để xác nhận gửi")
+            if not pending:
+                return refuse("Không còn người nhận nào để gửi")
+            if settings.is_dev:  # SPEC mục 6: dev chỉ gửi DEV_MAX_PER_CAMPAIGN mail đầu
+                keep = select(r.c.id).where(r.c.campaign_id == campaign_id, r.c.status == "pending") \
+                    .order_by(r.c.row_number).limit(settings.dev_max_per_campaign)
+                c.execute(r.update().where(r.c.campaign_id == campaign_id, r.c.status == "pending", r.c.id.not_in(keep))
+                          .values(status="skipped", last_error="dev mode"))
+                pending = min(pending, settings.dev_max_per_campaign)
+            update_draft(request, campaign_id, conn=c, status="scheduled", scheduled_at=func.now(), total=pending,
+                         subject_snapshot=template["subject"], html_snapshot=template["html"],
+                         mapping_snapshot=campaign["mapping"], reply_to=reply_to or settings.mail_reply_to or None)
+        return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
 
     @router.post("/{campaign_id:int}/check")
     def recheck(request: Request, campaign_id: int, skip_sent: Annotated[str, Form()] = ""):

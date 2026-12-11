@@ -64,6 +64,11 @@ campaign_recipients = Table(
     Column("row_number", Integer),
     Column("data", JSON, nullable=False),
     Column("status", Text, nullable=False, server_default="pending"),
+    Column("attempts", Integer, nullable=False, server_default="0"),
+    Column("next_attempt_at", DateTime(timezone=True)),
+    Column("last_error", Text),
+    Column("sent_at", DateTime(timezone=True)),
+    Column("smtp_message_id", Text),
 )
 
 suppressions = Table(

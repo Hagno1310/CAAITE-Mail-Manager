@@ -226,6 +226,17 @@
   {% if test_stale %}<p class="error" role="alert">Nội dung đã thay đổi kể từ lần gửi thử — gửi thử lại trước khi gửi thật.</p>{% endif %}
   {% endif %}
 </form>
+{% if campaign.tested_at and not test_stale %}
+<form method="post" action="/campaigns/{{ campaign.id }}/launch" class="card" id="launch">
+  <h3>Xác nhận gửi</h3>
+  <p><label for="reply-to">Reply-To</label><br>
+  <input id="reply-to" name="reply_to" type="email" value="{{ campaign.reply_to or settings.mail_reply_to }}" size="40"></p>
+  <p><label for="confirm-count">Gõ <strong>{{ p.total }}</strong> (số người nhận) để xác nhận</label><br>
+  <input id="confirm-count" name="confirm_count" inputmode="numeric" autocomplete="off" required size="8"></p>
+  {% if settings.is_dev %}<p class="muted">Chế độ dev: chỉ {{ settings.dev_max_per_campaign }} mail đầu được gửi, tất cả về {{ settings.dev_mail_redirect }}; còn lại đánh dấu bỏ qua.</p>{% endif %}
+  <button type="submit">Gửi ngay</button>
+</form>
+{% endif %}
 {% endif %}
 {% endif %}
 {% endif %}

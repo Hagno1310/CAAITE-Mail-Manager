@@ -5,6 +5,7 @@ Chuyển hướng dev nằm ở `build_message`; `send` kiểm tra lại lần n
 
 import smtplib
 import ssl
+from contextlib import contextmanager
 from email.message import EmailMessage
 from email.utils import formatdate
 
@@ -48,20 +49,67 @@ def _fill(msg, mail, to, subject, campaign_id, reply_to, unsubscribe_url, settin
     msg.add_alternative(mail.html, subtype="html")
 
 
+class ConnectError(MailError):
+    """Không kết nối / đăng nhập được SMTP (khác với một mail bị từ chối)."""
+
+
+class Disconnected(MailError):
+    """Mất kết nối giữa chừng: mail chưa chắc đã gửi, kết nối lại rồi gửi tiếp."""
+
+
+def _smtp_error(e: Exception) -> str:
+    if isinstance(e, smtplib.SMTPResponseException):
+        error = e.smtp_error.decode(errors="replace") if isinstance(e.smtp_error, bytes) else str(e.smtp_error)
+        return f"{e.smtp_code} {error}"
+    return f"{type(e).__name__}: {e}"
+
+
+class Connection:
+    def __init__(self, smtp, settings: Settings):
+        self.smtp, self.settings = smtp, settings
+
+    def send(self, msg: EmailMessage) -> None:
+        """Gửi một mail. Lỗi → MailError với lỗi SMTP nguyên văn."""
+        if self.settings.is_dev and msg["To"] != self.settings.dev_mail_redirect:  # chốt chặn cuối
+            raise MailError(f"DEV MODE: chặn mail tới {msg['To']} (chỉ được gửi tới DEV_MAIL_REDIRECT)")
+        try:
+            self.smtp.send_message(msg)
+        except smtplib.SMTPServerDisconnected as e:
+            raise Disconnected(_smtp_error(e)) from None
+        except smtplib.SMTPException as e:  # lớp con của OSError: bắt trước OSError
+            raise MailError(_smtp_error(e)) from None
+        except OSError as e:  # socket timeout, reset…
+            raise Disconnected(_smtp_error(e)) from None
+
+
+@contextmanager
+def connect(settings: Settings, smtp_factory=smtplib.SMTP):
+    """Một kết nối SMTP (STARTTLS có kiểm tra chứng chỉ + đăng nhập) dùng cho nhiều mail."""
+    try:
+        smtp = smtp_factory(settings.smtp_host, settings.smtp_port, timeout=SMTP_TIMEOUT)
+    except (smtplib.SMTPException, OSError) as e:
+        raise ConnectError(_smtp_error(e)) from None
+    try:
+        smtp.starttls(context=ssl.create_default_context())  # kiểm tra chứng chỉ: không lộ SMTP_PASS
+        smtp.login(settings.smtp_user, settings.smtp_pass)
+    except (smtplib.SMTPException, OSError) as e:
+        smtp.close()
+        raise ConnectError(_smtp_error(e)) from None
+    try:
+        yield Connection(smtp, settings)
+    finally:
+        try:
+            smtp.quit()
+        except (smtplib.SMTPException, OSError):  # mail đã gửi rồi: lỗi lúc QUIT không tính
+            smtp.close()
+
+
 def send(messages: list[EmailMessage], settings: Settings, smtp_factory=smtplib.SMTP) -> None:
-    """Gửi qua một kết nối SMTP (STARTTLS + đăng nhập). Lỗi → MailError với lỗi SMTP nguyên văn."""
+    """Gửi tất cả qua một kết nối; dừng ở mail lỗi đầu tiên (MailError)."""
     if settings.is_dev:
         stray = [m["To"] for m in messages if m["To"] != settings.dev_mail_redirect]
-        if stray:  # chốt chặn cuối: ở dev chỉ được gửi tới DEV_MAIL_REDIRECT
+        if stray:  # kiểm tra cả lô trước khi kết nối
             raise MailError(f"DEV MODE: chặn mail tới {', '.join(stray)} (chỉ được gửi tới DEV_MAIL_REDIRECT)")
-    try:
-        with smtp_factory(settings.smtp_host, settings.smtp_port, timeout=SMTP_TIMEOUT) as smtp:
-            smtp.starttls(context=ssl.create_default_context())  # kiểm tra chứng chỉ: không lộ SMTP_PASS
-            smtp.login(settings.smtp_user, settings.smtp_pass)
-            for msg in messages:
-                smtp.send_message(msg)
-    except smtplib.SMTPResponseException as e:
-        error = e.smtp_error.decode(errors="replace") if isinstance(e.smtp_error, bytes) else str(e.smtp_error)
-        raise MailError(f"{e.smtp_code} {error}") from None
-    except (smtplib.SMTPException, OSError) as e:
-        raise MailError(f"{type(e).__name__}: {e}") from None
+    with connect(settings, smtp_factory) as conn:
+        for msg in messages:
+            conn.send(msg)

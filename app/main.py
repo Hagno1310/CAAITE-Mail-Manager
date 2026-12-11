@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -7,13 +9,13 @@ from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import create_engine, text
 
-from app import auth, campaigns, course_images, mail_templates, moodle, render
+from app import auth, campaigns, course_images, mail_templates, moodle, render, worker
 from app.config import Settings, load_settings
 
 log = logging.getLogger("mailtools")
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, start_worker: bool = True) -> FastAPI:
     settings = settings or load_settings()
     engine = create_engine(settings.database_url, pool_pre_ping=True, connect_args={"connect_timeout": 3})
 
@@ -21,7 +23,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         if not settings.is_dev:
             log.warning("APP_ENV=PROD — mail sẽ được gửi tới NGƯỜI NHẬN THẬT")
+        task, stop = None, threading.Event()
+        if start_worker:  # ADR 0002: worker chạy chung process — chỉ chạy 1 process uvicorn
+            task = asyncio.create_task(worker.run(app, stop))
         yield
+        stop.set()  # mail đang gửi dở thì gửi nốt, người còn lại về pending
+        if task:
+            await task
         engine.dispose()
 
     app = FastAPI(title="MailTools", lifespan=lifespan)

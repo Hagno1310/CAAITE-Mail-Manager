@@ -39,6 +39,12 @@ class FakeSMTP:
     def login(self, user, password):
         pass
 
+    def close(self):
+        pass
+
+    def quit(self):
+        pass
+
     def send_message(self, msg):
         if FakeSMTP.error:
             raise FakeSMTP.error
