@@ -1,4 +1,4 @@
-"""Đợt gửi — wizard tạo đợt gửi nháp (SPEC mục 4.2): bước 1 mẫu mail, bước 2 khoá học, bước 3 người nhận."""
+"""Đợt gửi — wizard tạo đợt gửi nháp (SPEC mục 4.2): bước 1 mẫu mail, bước 2 khoá học, bước 3 người nhận, bước 4 map biến."""
 
 from datetime import datetime
 from typing import Annotated
@@ -7,9 +7,9 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from starlette.datastructures import UploadFile
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, case, func, null, select
 
-from app import course_images, moodle, recipients, render
+from app import course_images, mapping, moodle, recipients, render
 from app.auth import CurrentUser
 from app.db import campaign_rows as campaign_rows_table
 from app.db import campaigns as campaigns_table
@@ -56,6 +56,13 @@ def rows_summary(engine: Engine, campaign_id: int, preview_size: int = 5) -> tup
     return count, preview
 
 
+def mapping_inputs(template: dict, campaign: dict) -> tuple[list[str], list[str], list[str]]:
+    """(biến cần map, cột Excel, trường khoá học) cho bước 4."""
+    variables = render.find_variables(template["subject"], template["html"]) - mapping.SYSTEM_VARIABLES
+    snapshot = campaign["course_snapshot"]
+    return sorted(variables), campaign["upload_columns"] or [], sorted(snapshot["fields"]) if snapshot else []
+
+
 def build_router(templates: Jinja2Templates) -> APIRouter:
     router = APIRouter(prefix="/campaigns")
     table = campaigns_table
@@ -67,7 +74,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         return campaign
 
     def draft_page(request: Request, campaign: dict, step: int | None = None, *, error: str | None = None,
-                   status: int = 200, sheet_choice: dict | None = None):
+                   status: int = 200, sheet_choice: dict | None = None, mapping_form: dict | None = None):
         """Trang nháp: các bước đã làm + bước đang làm (mặc định là wizard_step)."""
         engine = request.app.state.engine
         template = get_template(engine, campaign["template_id"])
@@ -80,8 +87,17 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             if pending is not None:
                 sheet_choice = {"token": choice["token"], "filename": pending.filename, "sheets": pending.sheets}
                 step = 3
+        variables, course_fields = [], []
+        if campaign["wizard_step"] >= 4:
+            variables, columns, course_fields = mapping_inputs(template, campaign)
+            if mapping_form is None:  # đợt gửi đã map thì dùng lại, chưa thì lấy bảng map lần trước của mẫu mail
+                mapping_form = mapping.suggest(variables, columns, course_fields,
+                                               campaign["mapping"] or template["last_mapping"])
         context = {
             "campaign": campaign,
+            "variables": variables,
+            "course_fields": course_fields,
+            "mapping": mapping_form,
             "template": template,
             "step": step,
             "course": moodle.snapshot_values(snapshot) if snapshot else None,
@@ -192,7 +208,9 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         """Upload lại thì thay toàn bộ dòng cũ (SPEC 4.2 bước 3)."""
         rows = campaign_rows_table
         with request.app.state.engine.begin() as c:  # một transaction: thay dữ liệu cũ hoặc không đổi gì
-            update_draft(request, campaign["id"], conn=c,
+            # File mới: bỏ bảng map cũ, phải map lại ở bước 4 — gợi ý lấy từ templates.last_mapping, cột nhớ theo tên.
+            update_draft(request, campaign["id"], conn=c, mapping=null(),
+                         wizard_step=case((table.c.wizard_step >= 3, 4), else_=table.c.wizard_step),
                          upload_name=filename, upload_sheet=upload.sheet, upload_columns=upload.columns)
             c.execute(rows.delete().where(rows.c.campaign_id == campaign["id"]))
             if upload.rows:
@@ -249,6 +267,23 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         request.app.state.pending_uploads.discard(token)  # lưu xong mới bỏ file khỏi RAM
         request.session.pop("sheet_choice", None)
         return back_to_step3(request, campaign_id)
+
+    @router.post("/{campaign_id:int}/mapping")
+    async def save_mapping(request: Request, campaign_id: int):
+        """Lưu bảng map vào đợt gửi và vào mẫu mail (templates.last_mapping) để lần sau dùng lại."""
+        campaign = draft_or_409(request, campaign_id)
+        if campaign["wizard_step"] < 4:
+            return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
+        engine = request.app.state.engine
+        template = get_template(engine, campaign["template_id"])
+        result, errors = mapping.from_form(await request.form(), *mapping_inputs(template, campaign))
+        if errors:
+            return draft_page(request, campaign, 4, error="; ".join(errors), status=400, mapping_form=result)
+        with engine.begin() as c:
+            update_draft(request, campaign_id, conn=c, mapping=result, wizard_step=func.greatest(table.c.wizard_step, 5))
+            c.execute(mail_templates_table.update().where(mail_templates_table.c.id == template["id"])
+                      .values(last_mapping=result))
+        return RedirectResponse(f"/campaigns/{campaign_id}", status_code=303)
 
     @router.post("/{campaign_id:int}/delete")
     def delete(request: Request, campaign_id: int):

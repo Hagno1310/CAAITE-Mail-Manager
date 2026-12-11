@@ -119,4 +119,43 @@
 </form>
 <p class="muted">File chỉ được đọc trong bộ nhớ, không lưu file gốc.</p>
 {% endif %}
+
+{% if step >= 4 and campaign.upload_name %}
+<h2>Bước 4: map biến</h2>
+<form method="post" action="/campaigns/{{ campaign.id }}/mapping">
+  <p>
+    <label for="email_column"><strong>Cột email người nhận</strong> (bắt buộc)</label>
+    <select id="email_column" name="email_column" required>
+      <option value="">— chọn cột —</option>
+      {% for col in campaign.upload_columns %}<option value="{{ col }}" {{ "selected" if col == mapping.email_column }}>{{ col }}</option>{% endfor %}
+    </select>
+  </p>
+  <table class="list">
+    <thead><tr><th>Biến</th><th>Lấy giá trị từ</th><th>Giá trị cố định</th></tr></thead>
+    <tbody>
+    {% for var in variables %}
+      {% set m = mapping.variables.get(var) or {} %}
+      {% set chosen = "fixed" if m.source == "fixed" else (m.source ~ ":" ~ m.value if m.source else "") %}
+      <tr>
+        <td><code>{{ "{{" ~ var ~ "}}" }}</code></td>
+        <td><select name="var:{{ var }}" required aria-label="Nguồn của biến {{ var }}">
+          <option value="">— chọn nguồn —</option>
+          <optgroup label="Cột Excel">
+            {% for col in campaign.upload_columns %}<option value="column:{{ col }}" {{ "selected" if chosen == "column:" ~ col }}>{{ col }}</option>{% endfor %}
+          </optgroup>
+          {% if course_fields %}<optgroup label="Trường khoá học">
+            {% for f in course_fields %}<option value="course:{{ f }}" {{ "selected" if chosen == "course:" ~ f }}>{{ f }}</option>{% endfor %}
+          </optgroup>{% endif %}
+          <option value="fixed" {{ "selected" if chosen == "fixed" }}>Giá trị cố định…</option>
+        </select></td>
+        <td><input name="fixed:{{ var }}" value="{{ m.value if m.source == 'fixed' }}" placeholder="khi chọn giá trị cố định" aria-label="Giá trị cố định cho {{ var }}"></td>
+      </tr>
+    {% endfor %}
+      <tr><td><code>{{ "{{unsubscribe_url}}" }}</code></td><td colspan="2" class="muted">Hệ thống tự tạo link huỷ đăng ký cho từng người</td></tr>
+    </tbody>
+  </table>
+  <p><button type="submit">Lưu bảng map</button>
+  {% if campaign.wizard_step >= 5 %}<span class="muted">Đã lưu — bảng map cũng được nhớ cho lần sau dùng mẫu mail này.</span>{% endif %}</p>
+</form>
+{% endif %}
 {% endblock %}

@@ -282,7 +282,7 @@ templates (
   name          text not null,
   subject       text not null,          -- có thể chứa {{biến}}
   html          text not null,
-  last_mapping  jsonb,                  -- {"ho_ten": {"source":"excel","column":"Họ và tên"}, ...}
+  last_mapping  jsonb,                  -- {"email_column":"Email", "variables":{"ho_ten":{"source":"column","value":"Họ và tên"}, ...}}; source: column | course | fixed
   archived_at   timestamptz,            -- lưu trữ thay vì xoá
   created_by    text, created_at timestamptz, updated_at timestamptz
 )
