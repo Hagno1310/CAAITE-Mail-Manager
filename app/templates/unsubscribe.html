@@ -55,7 +55,7 @@
 
   {% elif state == "done" %}
     {{ steps(2) }}
-    <div class="public-ok">{{ ui.icon("check-circle") }} Đã huỷ nhận mail cho <strong>{{ email }}</strong></div>
+    <div class="public-ok">{{ ui.icon("check-circle") }}<span>Đã huỷ nhận mail cho<br><strong>{{ email }}</strong></span></div>
     <h1>Bạn có thể cho Trung tâm biết lý do?</h1>
     <p class="muted">Không bắt buộc — chỉ mất vài giây, giúp Trung tâm gửi mail ít mà đúng hơn.</p>
     <form method="post" action="{{ base }}/feedback">

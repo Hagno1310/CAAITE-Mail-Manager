@@ -4,7 +4,6 @@
 {% block head %}
 <style>
   .step .card, .step form.card, .pick-list { max-width: 46rem; }
-  .step .mail-card { max-width: none; }
   iframe.mail-preview { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
   .step table.list td input, .step table.list td select { width: 100%; }
   details.mapping > summary { cursor: pointer; font-weight: 500; padding: var(--s-2) 0; }
@@ -40,8 +39,8 @@
 
 {% macro wizard_nav(back=True, forward=True, forward_primary=True) %}
 <nav class="wizard-nav" aria-label="Chuyển bước">
-  {% if back and current > 2 %}<a class="btn btn-secondary" href="{{ step_url }}{{ current - 1 }}">← Quay lại</a>{% else %}<span></span>{% endif %}
-  {% if forward and current < reached %}<a class="btn{{ '' if forward_primary else ' btn-secondary' }}" href="{{ step_url }}{{ current + 1 }}">Tiếp tục →</a>{% endif %}
+  {% if back and current > 2 %}<a class="btn btn-secondary" href="{{ step_url }}{{ current - 1 }}">{{ ui.icon("arrow-left") }} Quay lại</a>{% else %}<span></span>{% endif %}
+  {% if forward and current < reached %}<a class="btn{{ '' if forward_primary else ' btn-secondary' }}" href="{{ step_url }}{{ current + 1 }}">Tiếp tục {{ ui.icon("arrow-right") }}</a>{% endif %}
 </nav>
 {% endmacro %}
 
@@ -233,7 +232,7 @@
   <div class="actions"><button type="submit">Lưu & kiểm tra danh sách →</button>
   {% if report %}<span class="muted">Đã lưu — lần sau dùng mẫu mail này sẽ tự ghép như vậy.</span>{% endif %}</div>
 </form>
-{{ wizard_nav(forward=campaign.mapping is not none, forward_primary=False) }}
+{{ wizard_nav(forward=False) }}
 </section>
 {% endif %}
 
@@ -245,9 +244,9 @@
 {% set missing_rows = report.missing_rows %}
 <div class="kpis">
   {{ ui.kpi(report.valid|length, "Sẽ gửi", "send", "ok") }}
-  {% if report.outside_domain %}{{ ui.kpi(report.outside_domain|length, "Ngoài PTIT (vẫn gửi)", "alert", "warn") }}{% endif %}
+  {% if report.outside_domain %}{{ ui.kpi(report.outside_domain|length, "Ngoài PTIT", "alert", "warn") }}{% endif %}
   {{ ui.kpi(removed, "Đã loại", "ban", "muted" if removed else "zero") }}
-  {% if missing_rows %}{{ ui.kpi(missing_rows, "Thiếu dữ liệu (bỏ qua)" if report.skip_missing else "Dòng thiếu dữ liệu", "alert-circle", "muted" if report.skip_missing else "bad") }}{% endif %}
+  {% if missing_rows %}{{ ui.kpi(missing_rows, "Thiếu dữ liệu (bỏ qua)" if report.skip_missing else "Thiếu dữ liệu", "alert-circle", "muted" if report.skip_missing else "bad") }}{% endif %}
 </div>
 <p class="muted">{{ report.summary }}</p>
 {% if out_of_date %}{{ ui.alert('Kết quả kiểm tra đã thay đổi (có người vừa huỷ nhận mail hoặc vừa được gửi mail) — bấm "Kiểm tra lại danh sách" để cập nhật.', "warning") }}{% endif %}

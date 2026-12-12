@@ -113,7 +113,7 @@ def test_file_uploaded_before_course_is_chosen_still_lets_user_continue(client):
     upload(client, cid, "ds.csv", csv_bytes("Email,Họ và tên\nan@stu.ptit.edu.vn,An\n"))
     client.post(f"/campaigns/{cid}/course", data={"course_id": 7})
     page = client.get(f"/campaigns/{cid}?step=3").text
-    assert "Tiếp tục →" in page
+    assert "Tiếp tục" in page
 
 
 def test_sample_file_downloads_and_uploads_cleanly(client, cid):

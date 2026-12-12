@@ -330,7 +330,7 @@ details.mapping > summary::after { content: ""; margin-left: auto; width: 8px; h
 details.mapping[open] > summary::after { transform: rotate(-135deg); }
 
 /* Ô số liệu */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--s-3); margin: 0 0 var(--s-3); max-width: 46rem; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--s-3); margin: 0 0 var(--s-3); max-width: 46rem; }
 .kpi { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .kpi > span:last-child { display: flex; flex-direction: column; line-height: 1.25; }
 .kpi b { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
@@ -344,7 +344,7 @@ details.mapping[open] > summary::after { transform: rotate(-135deg); }
 
 /* Theo dõi đợt gửi: vòng tiến độ + số liệu */
 .run { display: grid; grid-template-columns: 150px 1fr; gap: var(--s-5); align-items: center; padding: var(--s-5); }
-.run .kpis { max-width: none; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.run .kpis { max-width: none; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 .run .muted .icon { width: 15px; height: 15px; }
 .run-done { display: flex; align-items: center; gap: var(--s-2); color: var(--success); font-weight: 600; margin-bottom: var(--s-3); }
 .ring { position: relative; width: 150px; height: 150px; }
@@ -493,3 +493,14 @@ a.public-brand { text-decoration: none; margin-bottom: var(--s-3); }
 .launch-confirm .launch-row + p { margin: var(--s-3) 0 0; }
 .missing-box { max-width: 46rem; }
 .missing-box .actions { margin-top: var(--s-2); }
+/* Recheck 12/12: cột bước thống nhất 46rem, nút dài được xuống dòng */
+.step .field input.w-md, .step > form > .field { max-width: 46rem; }
+.missing-box button { white-space: normal; text-align: left; height: auto; padding-top: 6px; padding-bottom: 6px; }
+details.card > ul { margin-bottom: 0; }
+.wizard-nav .btn .icon { width: 16px; height: 16px; }
+.public-ok { align-items: flex-start; text-align: left; }
+.public-ok .icon { flex: none; margin-top: 2px; }
+.public-ok strong { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .kpi { padding: var(--s-2) var(--s-3); gap: var(--s-2); } .kpi-icon { width: 32px; height: 32px; } }
+@media (max-width: 480px) { .kpis, .run .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .run .kpi-icon { display: none; } }

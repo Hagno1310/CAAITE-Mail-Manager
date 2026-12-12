@@ -6,6 +6,7 @@
   iframe.mail-preview { width: 100%; height: 60vh; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
   .err { color: var(--muted); font-family: var(--mono); font-size: 12px; }
   .err-vi { color: var(--danger); font-size: 13px; }
+  .err-dev { color: var(--muted); font-size: 13px; }
   .show-sm { display: none; }
   @media (max-width: 640px) { .hide-sm { display: none; } .show-sm { display: block; } }
 </style>
@@ -38,10 +39,10 @@
   <div class="run-body">
     {% if campaign.status == "done" %}<p class="run-done">{{ ui.icon("check-circle") }} Đã gửi xong{% if campaign.finished_at %} lúc {{ campaign.finished_at | vn_datetime }}{% endif %}</p>{% endif %}
     <div class="kpis">
-      {{ ui.kpi(sent, "đã gửi / %d" % campaign.total, "check-circle", "ok", id="k-sent") }}
-      {{ ui.kpi(counts.get("pending", 0) + counts.get("sending", 0), "đang chờ gửi", "clock", "info", id="k-pending") }}
-      {{ ui.kpi(counts.get("bounced", 0) + counts.get("complained", 0), "địa chỉ hỏng / báo spam", "alert", "warn", id="k-bounced") }}
-      {{ ui.kpi(counts.get("failed", 0), "lỗi", "alert-circle", "bad" if counts.get("failed") else "zero", id="k-failed") }}
+      {{ ui.kpi(sent, "Đã gửi / %d" % campaign.total, "check-circle", "ok", id="k-sent") }}
+      {{ ui.kpi(counts.get("pending", 0) + counts.get("sending", 0), "Đang chờ gửi", "clock", "info", id="k-pending") }}
+      {{ ui.kpi(counts.get("bounced", 0) + counts.get("complained", 0), "Địa chỉ hỏng / spam", "alert", "warn", id="k-bounced") }}
+      {{ ui.kpi(counts.get("failed", 0), "Lỗi", "alert-circle", "bad" if counts.get("failed") else "zero", id="k-failed") }}
     </div>
     <p class="muted">{{ ui.icon("info") }} “Đã gửi” = máy chủ gửi mail đã nhận và chuyển đi.{% if campaign.started_at %} Bắt đầu {{ campaign.started_at | vn_datetime }}.{% endif %}{% if campaign.status in ("scheduled", "sending") %} Số liệu tự cập nhật.{% endif %}</p>
   </div>
@@ -81,12 +82,12 @@
   {% for p in people %}
     <tr>
       <td class="num">{{ p.row_number }}</td>
-      <td>{{ p.email }}{% if p.last_error %}<div class="show-sm err-vi">{{ explain(p.last_error) }}</div>{% endif %}</td>
+      <td>{{ p.email }}{% if p.last_error %}<div class="show-sm {{ 'err-dev' if p.last_error == 'dev mode' else 'err-vi' }}">{{ explain(p.last_error) }}</div>{% endif %}</td>
       <td class="nowrap"><span class="badge badge-{{ {"sent": "done", "failed": "cancelled", "cancelled": "cancelled", "bounced": "paused", "complained": "paused", "pending": "scheduled", "sending": "sending"}.get(p.status, "draft") }}">{{ labels.get(p.status, p.status) }}</span></td>
       {% if not not_started %}
       <td class="num hide-sm">{{ p.attempts }}</td>
       <td class="hide-sm nowrap">{{ p.sent_at | vn_datetime if p.sent_at else "" }}</td>
-      <td class="hide-sm">{% if p.last_error %}<div class="err-vi">{{ explain(p.last_error) }}</div><span class="err">{{ p.last_error }}</span>{% endif %}</td>
+      <td class="hide-sm">{% if p.last_error == "dev mode" %}<span class="err-dev">{{ explain(p.last_error) }}</span>{% elif p.last_error %}<div class="err-vi">{{ explain(p.last_error) }}</div><span class="err">{{ p.last_error }}</span>{% endif %}</td>
       {% endif %}
     </tr>
   {% endfor %}
