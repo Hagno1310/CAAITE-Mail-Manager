@@ -54,7 +54,8 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
     templates.env.globals["settings"] = settings
     # Đổi CSS là đổi số này → trình duyệt tải lại, không giữ giao diện cũ sau khi cập nhật.
-    templates.env.globals["css_version"] = int((Path(__file__).parent / "static" / "site.css").stat().st_mtime)
+    # Phiên bản tài nguyên tĩnh (CSS, ảnh hướng dẫn…): file mới nhất trong static/ — đổi file là trình duyệt tải lại.
+    templates.env.globals["css_version"] = int(max(f.stat().st_mtime for f in (Path(__file__).parent / "static").rglob("*") if f.is_file()))
     templates.env.filters["vn_datetime"] = render.format_datetime
     templates.env.filters["label"] = mapping.label
     templates.env.filters["sample_subject"] = mail_templates.sample_subject  # tên dễ hiểu cho biến / trường khoá học
@@ -112,6 +113,18 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         detail = exc.detail if isinstance(exc.detail, str) and exc.detail not in ("Not Found", "Forbidden", "Conflict") else ""
         return templates.TemplateResponse(request, "error.html", {"title": ERROR_TITLES[exc.status_code], "detail": detail},
                                           status_code=exc.status_code)
+
+    from fastapi.exceptions import RequestValidationError
+    from fastapi.exception_handlers import request_validation_exception_handler
+
+    @app.exception_handler(RequestValidationError)
+    async def friendly_validation(request: Request, exc: RequestValidationError):
+        """Form gửi thiếu / sai ô từ trình duyệt: trang lỗi dễ hiểu thay vì JSON 422."""
+        if "text/html" not in request.headers.get("accept", ""):
+            return await request_validation_exception_handler(request, exc)
+        return templates.TemplateResponse(request, "error.html", {
+            "title": "Thiếu thông tin", "detail": "Ô cần điền còn trống hoặc sai. Bấm nút Quay lại của trình duyệt, điền đủ rồi thử lại.",
+        }, status_code=422)
 
     @app.get("/guide")
     def guide(request: Request, user: auth.CurrentUser):

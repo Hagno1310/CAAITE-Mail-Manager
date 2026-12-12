@@ -10,7 +10,7 @@ def test_guide_has_seven_illustrated_steps(signed_in_client):
     assert "Chuẩn bị trước khi gửi" in page and 'href="/campaigns/new"' in page
     for n in range(1, 8):
         assert f'id="buoc-{n}"' in page
-        assert f'src="/static/guide/step-{n}.webp" alt="Màn hình bước {n}:' in page
+        assert f'src="/static/guide/step-{n}.webp?v=' in page and f'alt="Màn hình bước {n}:' in page
         assert (STATIC / f"step-{n}.webp").stat().st_size > 1000
     assert signed_in_client.get("/static/guide/step-1.webp").status_code == 200
 

@@ -528,8 +528,11 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         return RedirectResponse(f"/campaigns/{campaign['id']}", status_code=303)
 
     @router.post("/{campaign_id:int}/course")
-    def choose_course(request: Request, campaign_id: int, course_id: Annotated[int, Form()]):
-        return save_course(request, draft_or_409(request, campaign_id), course_id)
+    def choose_course(request: Request, campaign_id: int, course_id: Annotated[int | None, Form()] = None):
+        campaign = draft_or_409(request, campaign_id)
+        if course_id is None:  # danh sách chưa tải xong / Moodle lỗi: báo trên trang thay vì trả JSON 422
+            return draft_page(request, campaign, 2, error="Chưa chọn khoá học nào — chọn một khoá trong danh sách", status=400)
+        return save_course(request, campaign, course_id)
 
     @router.post("/{campaign_id:int}/course/refresh")
     def refresh_course(request: Request, campaign_id: int):
