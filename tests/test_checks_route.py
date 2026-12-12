@@ -96,3 +96,11 @@ def test_reupload_drops_recipients_and_goes_back_to_mapping(client):
     client.post(f"/campaigns/{cid}/upload", files={"file": ("ds.csv", csv_bytes("Email,Họ và tên\nb@ptit.edu.vn,B\n"))})
     assert sql(client, "SELECT count(*) FROM campaign_recipients WHERE campaign_id = :c", c=cid).scalar_one() == 0
     assert "Bước 5: kiểm tra dữ liệu" not in client.get(f"/campaigns/{cid}").text
+
+
+def test_mapping_preview_uses_first_row_and_unsaved_choices(client):
+    cid = mapped_draft(client, "a@stu.ptit.edu.vn,An <b>\nb@stu.ptit.edu.vn,Bình\n")
+    r = client.post(f"/campaigns/{cid}/mapping/preview", data={**MAP_FORM, "var:ten_khoa": ""}).json()
+    assert r["row_number"] == 2 and r["email"] == "a@stu.ptit.edu.vn"
+    assert "An &lt;b&gt;</mark>" in r["html"] and "mt-miss" in r["html"]  # tên khoá chưa ghép → đỏ
+    assert sql(client, "SELECT mapping->'variables'->'ten_khoa'->>'source' FROM campaigns WHERE id=:c", c=cid).scalar() == "course"  # không lưu

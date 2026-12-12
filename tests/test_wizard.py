@@ -53,9 +53,10 @@ def test_step7_opens_only_after_a_valid_test_send(client):
     assert shown_steps(page) == [7] and "Gõ <strong>1</strong>" in page
 
 
-def test_fully_auto_mapped_step4_is_collapsed(client):
+def test_step4_mapping_table_is_open_after_upload(client):
     cid = new_draft(client, new_template(client))
     client.post(f"/campaigns/{cid}/course", data={"course_id": 7})
     client.post(f"/campaigns/{cid}/upload", files={"file": ("ds.csv", "Email,Họ và tên,Tên khoá\na@x.vn,An,AI\n".encode())})
     page = client.get(f"/campaigns/{cid}?step=4").text
-    assert "Đã tự ghép đủ 2/2 thông tin" in page and '<details class="mapping card">' in page
+    assert "Đã tự ghép đủ 2/2 thông tin" in page and '<details class="mapping card" open>' in page  # mở sẵn để kiểm tra ngay
+    assert "Ghép thử với người nhận đầu tiên" in page

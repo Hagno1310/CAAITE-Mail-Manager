@@ -97,6 +97,37 @@
         <p class="muted">Cuối mail luôn có link “Huỷ nhận mail” (bắt buộc, hệ thống tự thêm).</p>
       </div>
       {% else %}
+      <details class="card html-help"{% if not tpl.id %} open{% endif %}>
+        <summary>{{ ui.icon("info") }} Cách viết mẫu mail HTML</summary>
+        <ul class="help-rules">
+          <li>Chỗ cần thay bằng dữ liệu viết là <code>{{ "{{ten_bien}}" }}</code>: chữ thường không dấu, số và dấu <code>_</code>. Ví dụ <code>{{ "{{ho_ten}}" }}</code>.</li>
+          <li>Không dùng dấu chấm, bộ lọc hay lệnh: <code>{{ "{{ sv.ten }}" }}</code>, <code>{{ "{{ten|upper}}" }}</code>, <code>{{ "{% if %}" }}</code> đều bị từ chối.</li>
+          <li><strong>Bắt buộc</strong> có link huỷ nhận mail: <code>&lt;a href="{{ "{{unsubscribe_url}}" }}"&gt;Huỷ nhận mail&lt;/a&gt;</code>.</li>
+          <li>Tên biến không có sẵn (ví dụ <code>{{ "{{phong_hoc}}" }}</code>) vẫn dùng được: ở bước 4 bạn chọn lấy từ cột Excel nào, hoặc nhập tay.</li>
+        </ul>
+        <div class="help-vars">
+          <div><h4>Lấy từ Moodle (tự điền)</h4>
+            {% for v in ['course_fullname', 'course_startdate', 'course_enddate', 'course_category', 'course_summary', 'course_url', 'course_image_url'] %}<button type="button" class="chip var-copy" data-code="{{ '{{' ~ v ~ '}}' }}" title="Bấm để sao chép"><code>{{ '{{' ~ v ~ '}}' }}</code> {{ v | label }}</button>{% endfor %}
+          </div>
+          <div><h4>Lấy từ cột Excel (ví dụ hay dùng)</h4>
+            {% for v in ['ho_ten', 'lop', 'ma_sv', 'khoa', 'hoc_phi', 'link_dang_ky'] %}<button type="button" class="chip var-copy" data-code="{{ '{{' ~ v ~ '}}' }}" title="Bấm để sao chép"><code>{{ '{{' ~ v ~ '}}' }}</code> {{ v | label }}</button>{% endfor %}
+          </div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-secondary btn-sm" href="/static/samples/mau-mail.html" download="mau-mail.html">{{ ui.icon("download") }} Tải file HTML mẫu</a>
+          <button type="button" class="btn-secondary btn-sm" id="copy-prompt">{{ ui.icon("braces") }} Sao chép prompt cho AI</button>
+          <span class="muted" id="copy-done" aria-live="polite"></span>
+        </div>
+        <textarea id="ai-prompt" class="full" rows="7" readonly aria-label="Prompt mẫu để nhờ AI viết mail HTML">Viết giúp tôi một email HTML của Trung tâm Đào tạo chuyên sâu AI – PTIT.
+Nội dung mail: [mô tả ngắn: thông báo sự kiện / khoá học / hội thảo… — mục đích, thời gian, địa điểm, nút bấm dẫn tới đâu]
+
+Yêu cầu kỹ thuật:
+- Bố cục bằng bảng (table), CSS viết inline trong thuộc tính style, rộng tối đa 600px, màu chủ đạo #0f47ad, hiển thị tốt trên Gmail và điện thoại. Không dùng JavaScript, không dùng file CSS ngoài.
+- Chỗ nào cần thay bằng dữ liệu riêng từng người hoặc từng đợt gửi thì viết đúng dạng {{ "{{ten_bien}}" }}: chữ thường, không dấu, không dấu cách, chỉ chữ/số/dấu _ (ví dụ {{ "{{ho_ten}}" }}, {{ "{{ten_su_kien}}" }}, {{ "{{thoi_gian}}" }}, {{ "{{link_dang_ky}}" }}). Không dùng cú pháp nào khác (không dấu chấm, không bộ lọc, không if/for).
+- Cuối mail bắt buộc có dòng: Không muốn nhận nữa? &lt;a href="{{ "{{unsubscribe_url}}" }}"&gt;Huỷ nhận mail&lt;/a&gt;
+
+Chỉ trả về mã HTML hoàn chỉnh, kèm danh sách các {{ "{{ten_bien}}" }} đã dùng.</textarea>
+      </details>
       {{ ui.field("file", "Tải file .html lên (thay toàn bộ nội dung bên dưới)", type="file", attrs={"accept": ".html,.htm,text/html"}) }}
       <p class="vars muted" id="vars">Chỗ trống trong mail: {% for v in check.variables %}<code>{{ v }}</code> {% else %}(chưa có){% endfor %}</p>
       <div class="field"><label for="html">HTML</label><textarea id="html" name="html">{{ tpl.html }}</textarea></div>
@@ -143,6 +174,16 @@
     lastBox.focus(); lastBox.selectionStart = lastBox.selectionEnd = at + code.length;
     schedule();
   }));
+  // Hướng dẫn HTML: bấm tên biến để chèn vào khung soạn, bấm "Sao chép prompt" để dán cho AI.
+  document.querySelectorAll(".var-copy").forEach((b) => b.addEventListener("click", () => {
+    if (editor) { editor.replaceSelection(b.dataset.code); editor.focus(); }
+  }));
+  const copyBtn = document.getElementById("copy-prompt");
+  if (copyBtn) copyBtn.addEventListener("click", async () => {
+    const text = document.getElementById("ai-prompt").value;
+    try { await navigator.clipboard.writeText(text); } catch { document.getElementById("ai-prompt").select(); document.execCommand("copy"); }
+    document.getElementById("copy-done").textContent = "Đã sao chép — dán vào ChatGPT/Claude, rồi dán kết quả vào khung HTML bên dưới.";
+  });
   if (editor) {
     editor.on("change", () => { editor.save(); schedule(); });
     editor.on("focus", () => { lastBox = "editor"; });

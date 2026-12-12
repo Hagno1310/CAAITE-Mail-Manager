@@ -122,3 +122,13 @@ def test_non_numeric_money_raises_value_error(bad):
 ])
 def test_money_uses_dot_thousands_and_dong_sign(amount, text):
     assert render.format_money(amount) == text
+
+
+def test_render_highlighted_marks_text_values_and_missing_but_not_attributes():
+    subject, html = render.render_highlighted(
+        "Chào {{ho_ten}} — {{lop}}", '<p>Chào {{ho_ten}}</p><a href="{{course_url}}">{{course_url}}</a> {{lop}} <a href="{{unsubscribe_url}}">x</a>',
+        {"ho_ten": "<An>", "course_url": "https://m/1"}, lambda n: {"lop": "Lớp"}.get(n, n))
+    assert subject == "Chào <An> — «Lớp»"
+    assert '<mark class="mt-val" title="ho_ten">&lt;An&gt;</mark>' in html  # escape, tô vàng
+    assert 'href="https://m/1"' in html and '<mark class="mt-miss">«Lớp»</mark>' in html
+    assert 'href="#"' in html and "@@MT" not in html and "<style>" in html

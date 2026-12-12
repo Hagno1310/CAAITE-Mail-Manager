@@ -142,3 +142,12 @@ def test_create_with_stale_template_shows_step1_with_message(client):
     assert r.status_code == 400
     assert r.headers["content-type"].startswith("text/html")
     assert "đã lưu trữ" in r.text and "Bước 1" in r.text
+
+
+def test_first_course_goes_on_but_changing_course_stays_on_step_2(client):
+    cid = new_draft(client, new_template(client))
+    assert client.post(f"/campaigns/{cid}/course", data={"course_id": 7}).headers["location"] == f"/campaigns/{cid}"
+    r = client.post(f"/campaigns/{cid}/course", data={"course_id": 8})
+    assert r.headers["location"] == f"/campaigns/{cid}?step=2"
+    assert "Đã cập nhật khoá học" in client.get(r.headers["location"]).text
+    assert client.post(f"/campaigns/{cid}/course/refresh").headers["location"] == f"/campaigns/{cid}?step=2"

@@ -504,3 +504,42 @@ details.card > ul { margin-bottom: 0; }
 @media (max-width: 480px) { .kpi { padding: var(--s-2) var(--s-3); gap: var(--s-2); } .kpi-icon { width: 32px; height: 32px; } }
 @media (max-width: 480px) { .kpis, .run .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .run .kpi-icon { display: none; } }
+.no-rise main > * { animation: none !important; }
+/* Bước 2: đổi khoá học */
+.course-pick .actions.tight { margin-top: var(--s-3); }
+.course-form { margin-top: var(--s-4); padding: var(--s-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); max-width: 46rem; }
+.course-form .actions { margin-top: 0; }
+.course-form .search { flex: 1 1 18rem; }
+.course-form .pick-list { max-width: none; max-height: 22rem; margin-bottom: var(--s-3); }
+.course-submit { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.course-submit button:disabled { opacity: .45; cursor: not-allowed; }
+/* Bước 4: ghép thử */
+.map-preview { margin-top: var(--s-3); }
+.map-preview .subject-line { margin: var(--s-2) 0; }
+.map-preview #mp-who { margin: 0; font-size: 13px; }
+.mp-legend { font-size: 13px; color: var(--muted); margin: 0 0 var(--s-2); }
+.mp-legend mark { border-radius: 3px; padding: 0 4px; }
+.mp-legend mark.val { background: #fff1b8; color: var(--ink); box-shadow: 0 0 0 1px #f5d565; }
+.mp-legend mark.miss { background: #fde2e2; color: #b42318; font-weight: 600; }
+.map-preview iframe.mail-preview { height: 60vh; }
+/* Bước 4: bảng ghép bên trái, xem trước bên phải (màn rộng) */
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+.map-layout .card { max-width: none; margin: 0; }
+@media (min-width: 1100px) {
+  #step-4 { max-width: none; }
+  .map-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .map-preview { position: sticky; top: var(--s-4); margin-top: 0; }
+  .map-preview iframe.mail-preview { height: calc(100vh - 220px); }
+}
+/* Mẫu mail HTML: hướng dẫn cú pháp */
+.html-help { padding: var(--s-3) var(--s-4); margin-bottom: var(--s-4); }
+.html-help > summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: var(--s-2); }
+.html-help > summary .icon { color: var(--primary); }
+.help-rules { margin: var(--s-3) 0; padding-left: var(--s-5); font-size: 14px; }
+.help-rules li { margin-bottom: 6px; }
+.help-vars { display: grid; gap: var(--s-3); }
+.help-vars h4 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.help-vars > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.help-vars h4 { flex-basis: 100%; }
+.var-copy code { background: none; padding: 0; font-size: 12px; }
+.html-help textarea { font-size: 13px; color: var(--ink-2); background: var(--canvas); }

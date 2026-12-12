@@ -164,3 +164,19 @@ def test_daily_quota_is_its_own_kind():
     with pytest.raises(mailer.MailError) as caught, mailer.connect(settings("dev"), Quota) as conn:
         conn.send(msg)
     assert caught.value.kind == "quota"
+
+
+def test_course_image_is_inlined_only_when_app_runs_on_localhost(tmp_path):
+    (tmp_path / "course-images").mkdir()
+    (tmp_path / "course-images" / "3-ab.png").write_bytes(b"\x89PNG fake")
+    html = '<img src="http://localhost:8000/public/course-images/3-ab.png"><img src="http://localhost:8000/public/course-images/../x.png">'
+    mail = RenderedMail("S", html, "t")
+    kw = {"to": "a@b.vn", "campaign_id": 1, "reply_to": "", "unsubscribe_url": "u"}
+    msg = mailer.build_message(mail, settings=settings(DATA_DIR=str(tmp_path)), **kw)
+    html_part = msg.get_body(("html",))
+    assert 'src="cid:' in html_part.get_content() and "../x.png" in html_part.get_content()
+    image = next(p for p in msg.walk() if p.get_content_maintype() == "image")
+    assert image.get_content() == b"\x89PNG fake" and image["Content-ID"].strip("<>") in html_part.get_content()
+    prod = mailer.build_message(RenderedMail("S", html.replace("http://localhost:8000", "https://mail.example.org"), "t"),
+                                settings=settings("prod", DATA_DIR=str(tmp_path)), **kw)
+    assert not any(p.get_content_maintype() == "image" for p in prod.walk())

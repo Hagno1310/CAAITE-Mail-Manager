@@ -17,7 +17,7 @@ from html.parser import HTMLParser
 
 import jinja2
 from jinja2 import nodes
-from markupsafe import Markup
+from markupsafe import Markup, escape
 
 VARIABLE_NAME = re.compile(r"[a-z0-9_]+")
 # Việt Nam cố định UTC+7, không có giờ mùa hè — không cần tzdata.
@@ -166,3 +166,35 @@ def format_money(amount: int | float | str) -> str:
     except ArithmeticError:
         raise ValueError(f"Số tiền không hợp lệ: {amount!r}") from None
     return f"{int(value):,}".replace(",", ".") + "đ"
+
+
+_TOKEN = re.compile(r"@@MT(\d+)@@")
+HIGHLIGHT_CSS = ("<style>mark.mt-val{background:#fff1b8;color:inherit;border-radius:3px;padding:0 2px;"
+                 "box-shadow:0 0 0 1px #f5d565}mark.mt-miss{background:#fde2e2;color:#b42318;border-radius:3px;"
+                 "padding:0 3px;font-weight:600}</style>")
+
+
+def render_highlighted(subject: str, html: str, values: dict, label) -> tuple[str, str]:
+    """Bước 4 — xem trước khi đang ghép: giá trị ghép vào được tô vàng, chỗ chưa ghép hiện «Tên» tô đỏ.
+
+    Chỉ để xem trên trang (không dùng gửi đi). Giá trị nằm trong thuộc tính thẻ (href, src…) thì thay thẳng, không tô.
+    """
+    names = sorted(find_variables(subject, html))
+    vals = {k: v for k, v in values.items() if v is not None and str(v).strip()}
+    rendered = _html_env.from_string(html).render({n: f"@@MT{i}@@" for i, n in enumerate(names)})
+
+    def fill(m: re.Match) -> str:
+        name = names[int(m.group(1))]
+        value = "#" if name == "unsubscribe_url" else vals.get(name)
+        if rendered.rfind("<", 0, m.start()) > rendered.rfind(">", 0, m.start()):  # trong thẻ: thuộc tính
+            return str(escape(value)) if value is not None else "#"
+        if value is None:
+            return f'<mark class="mt-miss">«{escape(label(name))}»</mark>'
+        if name == "unsubscribe_url":
+            return "#"
+        return f'<mark class="mt-val" title="{escape(label(name))}">{escape(value)}</mark>'
+
+    out = _TOKEN.sub(fill, rendered)
+    out = out.replace("</head>", HIGHLIGHT_CSS + "</head>", 1) if "</head>" in out else HIGHLIGHT_CSS + out
+    subj = _subject_env.from_string(subject).render({n: vals.get(n) or f"«{label(n)}»" for n in names})
+    return " ".join(subj.split()), out

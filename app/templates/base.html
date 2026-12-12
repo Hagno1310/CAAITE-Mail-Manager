@@ -39,11 +39,51 @@
     // Lỗi sau khi gửi form (flash): đưa người dùng tới thông báo, kể cả khi URL có #anchor.
     const flash = document.querySelector("[data-flash]");
     if (flash) { flash.focus(); flash.scrollIntoView({ block: "center" }); }
+    // Nút thao tác tại chỗ (kiểm tra lại, bỏ qua, gửi thử, đổi khoá…): quay về cùng trang thì giữ vị trí cuộn, không nháy lại.
+    const here = () => location.pathname + "|" + (new URLSearchParams(location.search).get("step") || "");
+    const kept = JSON.parse(sessionStorage.getItem("keep-scroll") || "null");
+    sessionStorage.removeItem("keep-scroll");
+    if (kept && kept.at === here() && !location.hash && !flash) {
+      document.documentElement.classList.add("no-rise");
+      window.scrollTo(0, kept.y);
+    }
     // Chống bấm hai lần (gửi thử, gửi thật, upload…): khoá nút đã bấm, mở lại khi quay về trang bằng nút Back.
     document.addEventListener("submit", (e) => {
       const button = e.submitter;
       if (e.defaultPrevented || !button) return;
+      if (e.target.method === "post") sessionStorage.setItem("keep-scroll", JSON.stringify({ at: here(), y: window.scrollY }));
       setTimeout(() => { button.disabled = true; button.dataset.label = button.innerHTML; button.textContent = "Đang xử lý…"; });
+    });
+    // Trang soạn đợt gửi ([data-inplace]): gửi form ngầm rồi thay nội dung tại chỗ — không tải lại trang, giữ vị trí cuộn.
+    // Kết quả là trang khác (vd. bấm gửi thật → trang theo dõi) thì đi trang như bình thường.
+    async function swapIn(url, options) {
+      const r = await fetch(url, options);
+      const doc = new DOMParser().parseFromString(await r.text(), "text/html");
+      const fresh = doc.querySelector("main");
+      if (!fresh || !fresh.querySelector("[data-inplace]") || new URL(r.url).pathname !== location.pathname) {
+        location.href = r.url; return;
+      }
+      const stepOf = (u) => new URL(u, location.href).searchParams.get("step");
+      const sameStep = stepOf(r.url) === stepOf(location.href);
+      document.querySelectorAll("head style").forEach((el) => el.remove());
+      doc.querySelectorAll("head style").forEach((el) => document.head.append(el));
+      document.documentElement.classList.add("no-rise");
+      document.querySelector("main").replaceWith(fresh);
+      document.title = doc.title;
+      history.replaceState(null, "", r.url);
+      fresh.querySelectorAll("script").forEach((old) => {  // chạy lại script của phần mới, mỗi script trong khối riêng
+        const run = document.createElement("script"); run.textContent = "{\n" + old.textContent + "\n}"; old.replaceWith(run);
+      });
+      const msg = fresh.querySelector("[data-flash]");
+      if (msg) { msg.focus(); msg.scrollIntoView({ block: "center" }); } else if (!sameStep) window.scrollTo(0, 0);
+    }
+    document.addEventListener("submit", (e) => {
+      const form = e.target;
+      if (e.defaultPrevented || form.method !== "post" || !form.closest("[data-inplace]")) return;
+      e.preventDefault();
+      sessionStorage.removeItem("keep-scroll");
+      swapIn(form.action, { method: "POST", body: new FormData(form, e.submitter), headers: { accept: "text/html" } })
+        .catch(() => form.submit());
     });
     window.addEventListener("pageshow", () => document.querySelectorAll("button[data-label]").forEach((b) => {
       b.disabled = false; b.innerHTML = b.dataset.label; delete b.dataset.label;

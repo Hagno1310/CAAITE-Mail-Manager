@@ -525,6 +525,9 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
                      # Đã có file (tải lên lúc còn ở bước 2, vd. từ tab khác) thì đi tiếp được tới bước 4.
                      wizard_step=func.greatest(table.c.wizard_step,
                                                case((table.c.upload_name.is_not(None), 4), else_=3)))
+        if campaign["course_id"] is not None:  # đổi khoá / lấy lại từ Moodle: ở lại bước 2, thấy ngay khoá mới
+            request.session.setdefault("flash_notice", f"Đã cập nhật khoá học: {course.fields.get('course_fullname', '')}")
+            return RedirectResponse(f"/campaigns/{campaign['id']}?step=2", status_code=303)
         return RedirectResponse(f"/campaigns/{campaign['id']}", status_code=303)
 
     @router.post("/{campaign_id:int}/course")
@@ -633,6 +636,28 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
 
         await run_in_threadpool(save)
         return RedirectResponse(f"/campaigns/{campaign_id}?step=5", status_code=303)
+
+    @router.post("/{campaign_id:int}/mapping/preview")
+    async def mapping_preview(request: Request, campaign_id: int):
+        """Bước 4: mail của người nhận đầu tiên theo bảng map đang chọn (chưa lưu), chỗ ghép được tô màu."""
+        engine = request.app.state.engine
+        campaign = get_campaign(engine, campaign_id)
+        template = get_template(engine, campaign["template_id"])
+        result, _ = mapping.from_form(await request.form(), *mapping_inputs(template, campaign))
+        rows = campaign_rows_table
+        with engine.connect() as c:
+            first = c.execute(select(rows.c.row_number, rows.c.data).where(rows.c.campaign_id == campaign_id)
+                              .order_by(rows.c.row_number).limit(1)).first()
+        row_number, data = (first.row_number, first.data) if first else (None, {})
+        course = moodle.snapshot_values(campaign["course_snapshot"]) if campaign["course_snapshot"] else {}
+        values = {var: data.get(m["value"]) if m["source"] == "column" else course.get(m["value"]) if m["source"] == "course"
+                  else m["value"] for var, m in result["variables"].items()}
+        try:
+            subject, html = render.render_highlighted(template["subject"], template["html"], values, mapping.label)
+        except render.TemplateError as e:
+            return {"error": str(e)}
+        return {"subject": subject, "html": html, "row_number": row_number,
+                "email": str(data.get(result["email_column"], "")).strip()}
 
     @router.post("/{campaign_id:int}/test")
     def test_send(request: Request, campaign_id: int, user: CurrentUser,

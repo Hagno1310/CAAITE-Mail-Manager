@@ -3,11 +3,14 @@
 Chuyển hướng dev nằm ở `build_message`; `send` kiểm tra lại lần nữa để ở dev không mail nào lọt ra ngoài.
 """
 
+import re
 import smtplib
 import ssl
 from contextlib import contextmanager
 from email.message import EmailMessage
-from email.utils import formatdate
+from email.utils import formatdate, make_msgid
+from pathlib import Path
+from urllib.parse import urlsplit
 
 from app.config import Settings
 from app.render import RenderedMail
@@ -83,7 +86,27 @@ def _fill(msg, mail, to, subject, campaign_id, reply_to, unsubscribe_url, settin
     msg["X-SES-CONFIGURATION-SET"] = settings.ses_configuration_set
     msg["X-MailTools-Campaign"] = str(campaign_id)
     msg.set_content(mail.text)
-    msg.add_alternative(mail.html, subtype="html")
+    html, images = _inline_local_images(mail.html, settings)
+    msg.add_alternative(html, subtype="html")
+    for cid, data, subtype in images:
+        msg.get_payload()[1].add_related(data, maintype="image", subtype=subtype, cid=f"<{cid}>")
+
+
+def _inline_local_images(html: str, settings: Settings) -> tuple[str, list[tuple[str, bytes, str]]]:
+    """App chạy ở localhost (dev): Gmail không tải được ảnh khoá học từ máy mình → đính ảnh vào mail (cid:).
+    Server có tên miền thật thì giữ link như cũ (mail nhẹ, gửi hàng nghìn người)."""
+    base = settings.app_base_url.rstrip("/")
+    if urlsplit(base).hostname not in ("localhost", "127.0.0.1", "::1"):
+        return html, []
+    images = []
+    for name in sorted(set(re.findall(re.escape(base) + r"/public/course-images/([A-Za-z0-9_.-]+)", html))):
+        path = Path(settings.data_dir) / "course-images" / name
+        if ".." in name or not path.is_file():
+            continue
+        cid = make_msgid(domain="mailtools.local")[1:-1]
+        html = html.replace(f"{base}/public/course-images/{name}", f"cid:{cid}")
+        images.append((cid, path.read_bytes(), {"jpg": "jpeg"}.get(path.suffix[1:].lower(), path.suffix[1:].lower() or "png")))
+    return html, images
 
 
 class ConnectError(MailError):

@@ -33,7 +33,7 @@
   {% if current > 2 and course %}<li>{{ ui.icon("course") }} {{ course.course_fullname }}{% if course.course_startdate %} · {{ course.course_startdate }}{% endif %} <a href="{{ step_url }}2" aria-label="Sửa khoá học">Sửa</a></li>{% endif %}
   {% if current > 3 and campaign.upload_name %}<li>{{ ui.icon("sheet") }} {{ row_count }} người · {{ campaign.upload_name }} <a href="{{ step_url }}3" aria-label="Sửa danh sách người nhận">Sửa</a></li>{% endif %}
   {% if current > 4 and campaign.mapping %}<li>{{ ui.icon("braces") }} Đã ghép {{ variables | length }} chỗ trống <a href="{{ step_url }}4" aria-label="Sửa cách ghép thông tin">Sửa</a></li>{% endif %}
-  {% if current > 5 and report %}<li>{{ ui.icon("list-check") }} {{ report.summary }} <a href="{{ step_url }}5">Xem</a></li>{% endif %}
+  {% if current > 5 and report %}<li title="{{ report.summary }}">{{ ui.icon("list-check") }} Sẽ gửi {{ report.valid | length }} người <a href="{{ step_url }}5">Xem</a></li>{% endif %}
   {% if current > 6 and campaign.tested_at %}<li>{{ ui.icon("eye") }} Gửi thử {{ campaign.tested_at | vn_datetime }} <a href="{{ step_url }}6">Gửi lại</a></li>{% endif %}
 </ul>
 
@@ -45,7 +45,7 @@
 {% endmacro %}
 
 {% if current == 2 %}
-<section class="step current" id="step-2">
+<section class="step current" data-inplace id="step-2">
 <h2>{{ ui.icon(ui.STEPS[1][1], "icon-lg") }} Bước 2: chọn khoá học <a class="help" href="/guide#buoc-2" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 2">?</a></h2>
 <p class="muted">Mail giới thiệu khoá học nào? Thông tin khoá học (tên, ngày khai giảng, ảnh…) lấy từ Moodle.</p>
 {% if course %}
@@ -55,7 +55,10 @@
     <span class="badge badge-done">{{ ui.icon("check") }} Đã chọn</span>
     <h3>{{ course.course_fullname }}</h3>
     <p class="muted">{{ ui.icon("calendar") }} Khai giảng {{ course.course_startdate or "(chưa đặt)" }}{% if course.course_enddate %} · kết thúc {{ course.course_enddate }}{% endif %}<br>{{ course.course_category }} · {{ course.course_shortname }}</p>
-    {{ ui.action("/campaigns/%d/course/refresh" % campaign.id, "Lấy lại dữ liệu từ Moodle", small=True) }}
+    <div class="actions tight">
+      {% if moodle_ready %}<button type="button" class="btn-secondary btn-sm" id="change-course" aria-expanded="false" aria-controls="course-form">{{ ui.icon("edit") }} Đổi khoá khác</button>{% endif %}
+      {{ ui.action("/campaigns/%d/course/refresh" % campaign.id, ui.icon("refresh") ~ " Lấy lại dữ liệu từ Moodle", small=True) }}
+    </div>
   </div>
 </div>
 {% endif %}
@@ -64,13 +67,16 @@
 {% else %}
 <template id="pick-icon"><span class="pick-icon">{{ ui.icon("course", "icon-lg") }}</span></template>
 <template id="pick-check"><span class="pick-check">{{ ui.icon("check") }}</span></template>
-<form method="post" action="/campaigns/{{ campaign.id }}/course">
+<form method="post" action="/campaigns/{{ campaign.id }}/course" id="course-form" class="course-form"{% if course %} hidden{% endif %}>
   <div class="actions">
     <span class="search">{{ ui.icon("search") }}<input type="search" id="q" placeholder="Tìm khoá học (không cần dấu)…" aria-label="Tìm khoá học"></span>
     <select id="category" aria-label="Danh mục"><option value="">Tất cả danh mục</option></select>
   </div>
   <div id="course-list" class="pick-list" aria-live="polite"><p class="muted">Đang tải…</p></div>
-  <button type="submit" class="btn-lg">{{ "Đổi sang khoá đã chọn" if course else "Chọn khoá học" }} {{ ui.icon("arrow-right") }}</button>
+  <div class="course-submit">
+    <button type="submit" class="btn-lg" id="course-submit" disabled>{{ ui.icon("check") }} {{ "Đổi sang khoá này" if course else "Chọn khoá này" }}</button>
+    {% if course %}<button type="button" class="btn-secondary btn-lg" id="cancel-change">Giữ khoá hiện tại</button>{% endif %}
+  </div>
 </form>
 <script>
   const list = document.getElementById("course-list");
@@ -107,17 +113,25 @@
       list.append(card);
     }
   }
+  // Nút xác nhận chỉ sáng khi đã chọn một khoá khác khoá hiện tại.
+  const submit = document.getElementById("course-submit"), form = document.getElementById("course-form");
+  list.addEventListener("change", () => { const v = form.course_id && form.querySelector("input[name=course_id]:checked"); submit.disabled = !v || Number(v.value) === chosen; });
+  const toggle = document.getElementById("change-course"), cancel = document.getElementById("cancel-change");
+  const nav = document.querySelector("#step-2 .wizard-nav");
+  const open = (on) => { form.hidden = !on; if (nav) nav.hidden = on; toggle.setAttribute("aria-expanded", String(on)); (on ? q : toggle).focus(); };
+  if (toggle) toggle.addEventListener("click", () => open(true));
+  if (cancel) cancel.addEventListener("click", () => open(false));
   q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 300); });
   category.addEventListener("change", load);
   load();
 </script>
 {% endif %}
-{{ wizard_nav(back=False, forward_primary=False) }}
+{{ wizard_nav(back=False, forward_primary=course is not none) }}
 </section>
 {% endif %}
 
 {% if current == 3 %}
-<section class="step current" id="step-3">
+<section class="step current" data-inplace id="step-3">
 <h2>{{ ui.icon(ui.STEPS[2][1], "icon-lg") }} Bước 3: danh sách người nhận <a class="help" href="/guide#buoc-3" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 3">?</a></h2>
 {% if sheet_choice %}
 <div class="card">
@@ -180,12 +194,13 @@
 {% if current == 4 and campaign.upload_name %}
 {% set missing_vars = variables | reject("in", mapping.variables) | list %}
 {% set complete = mapping.email_column and not missing_vars %}
-<section class="step current" id="step-4">
+<section class="step current" data-inplace id="step-4">
 <h2>{{ ui.icon(ui.STEPS[3][1], "icon-lg") }} Bước 4: ghép thông tin vào mail <a class="help" href="/guide#buoc-4" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 4">?</a></h2>
 <p class="muted">Chọn nội dung cho từng chỗ trống trong mail.</p>
 <form method="post" action="/campaigns/{{ campaign.id }}/mapping">
-  <details class="mapping card"{% if not complete or error %} open{% endif %}>
-    <summary class="{{ 'ok' if complete else 'todo' }}">{% if complete %}{{ ui.icon("check-circle") }} Đã tự ghép đủ {{ variables | length }}/{{ variables | length }} thông tin — bấm để xem / sửa{% else %}{{ ui.icon("alert") }} Còn {{ missing_vars | length }} thông tin chưa ghép — chọn ở bảng dưới{% endif %}</summary>
+  <div class="map-layout"><div class="map-left">
+  <details class="mapping card" open>
+    <summary class="{{ 'ok' if complete else 'todo' }}">{% if complete %}{{ ui.icon("check-circle") }} Đã tự ghép đủ {{ variables | length }}/{{ variables | length }} thông tin — kiểm tra lại bên dưới{% else %}{{ ui.icon("alert") }} Còn {{ missing_vars | length }} thông tin chưa ghép — chọn ở bảng dưới{% endif %}</summary>
     <div class="field">
       <label for="email_column">Cột chứa email người nhận (bắt buộc)</label>
       <select id="email_column" name="email_column" required>
@@ -229,16 +244,45 @@
       box.hidden = sel.value !== "fixed";
     });
   </script>
-  <div class="actions"><button type="submit">Lưu & kiểm tra danh sách →</button>
+  <div class="actions"><button type="submit">Lưu & kiểm tra danh sách {{ ui.icon("arrow-right") }}</button>
   {% if report %}<span class="muted">Đã lưu — lần sau dùng mẫu mail này sẽ tự ghép như vậy.</span>{% endif %}</div>
+  </div>
+  <div class="card map-preview" aria-live="polite">
+    <h3>{{ ui.icon("eye") }} Ghép thử với người nhận đầu tiên</h3>
+    <p class="muted" id="mp-who">Đang dựng mail…</p>
+    <p class="subject-line">{{ ui.icon("mail") }} <strong id="mp-subject"></strong></p>
+    <p class="mp-legend"><mark class="val">Chữ tô vàng</mark> là thông tin được ghép vào · <mark class="miss">«Tên»</mark> là chỗ chưa ghép</p>
+    <iframe class="mail-preview" id="mp-frame" sandbox title="Xem trước mail khi ghép thông tin"></iframe>
+  </div>
+  </div>
 </form>
+<script>
+  // Ghép thử: mỗi lần đổi lựa chọn, dựng lại mail của người nhận đầu tiên (chưa lưu gì).
+  (() => {
+    const form = document.querySelector('form[action$="/mapping"]'), frame = document.getElementById("mp-frame");
+    const who = document.getElementById("mp-who"), subject = document.getElementById("mp-subject");
+    let timer;
+    async function refresh() {
+      const r = await fetch("/campaigns/{{ campaign.id }}/mapping/preview", { method: "POST", body: new FormData(form) });
+      const data = await r.json().catch(() => ({ error: "Không dựng được mail" }));
+      if (data.error || !r.ok) { who.textContent = data.error || "Không dựng được mail"; return; }
+      who.textContent = data.row_number ? `Dòng Excel ${data.row_number}${data.email ? " · " + data.email : ""}` : "File chưa có dòng nào";
+      subject.textContent = data.subject;
+      frame.srcdoc = data.html;
+    }
+    const later = () => { clearTimeout(timer); timer = setTimeout(refresh, 250); };
+    form.addEventListener("change", later);
+    form.addEventListener("input", later);
+    refresh();
+  })();
+</script>
 {{ wizard_nav(forward=False) }}
 </section>
 {% endif %}
 
 {% if current == 5 and report %}
 {% set shown = 20 %}
-<section class="step current" id="step-5">
+<section class="step current" data-inplace id="step-5">
 <h2>{{ ui.icon(ui.STEPS[4][1], "icon-lg") }} Bước 5: kiểm tra dữ liệu <a class="help" href="/guide#buoc-5" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 5">?</a></h2>
 {% set removed = report.duplicates|length + report.invalid|length + report.suppressed|length %}
 {% set missing_rows = report.missing_rows %}
@@ -304,7 +348,7 @@
 {% set p = mail_preview %}
 
 {% if current == 6 %}
-<section class="step current" id="step-6">
+<section class="step current" data-inplace id="step-6">
 <h2 id="preview">{{ ui.icon(ui.STEPS[5][1], "icon-lg") }} Bước 6: xem trước & gửi thử <a class="help" href="/guide#buoc-6" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 6">?</a></h2>
 <p class="muted">Đây đúng là mail từng người sẽ nhận. Gửi thử cho chính mình để xem trên hộp thư thật trước khi gửi.</p>
 <nav aria-label="Duyệt người nhận" class="preview-nav card">
@@ -325,7 +369,7 @@
   <label for="test-emails">Gửi mail của người nhận đang xem tới 1–3 email (cách nhau bởi dấu phẩy)</label>
   <div class="actions"><input id="test-emails" name="emails" value="{{ user }}" type="email" multiple required class="w-md" autocomplete="email">
   <button type="submit" class="{{ 'btn-secondary' if campaign.tested_at and not test_stale }}">{{ ui.icon("send") }} Gửi thử</button></div>
-  <p class="muted">Tiêu đề thêm [TEST].{% if settings.is_dev %} Chế độ dev: mail thực tế về {{ settings.dev_mail_redirect }}.{% endif %}{% if "localhost" in settings.app_base_url or "127.0.0.1" in settings.app_base_url %} Ảnh khoá học sẽ không hiện trong hộp thư: Gmail không tải được ảnh từ {{ settings.app_base_url }} — lên server có tên miền thật thì hiện bình thường.{% endif %}</p>
+  <p class="muted">Tiêu đề thêm [TEST].{% if settings.is_dev %} Chế độ dev: mail thực tế về {{ settings.dev_mail_redirect }}.{% endif %}{% if "localhost" in settings.app_base_url or "127.0.0.1" in settings.app_base_url %} App đang chạy ở máy (localhost) nên ảnh khoá học được đính kèm thẳng vào mail để Gmail hiện được.{% endif %}</p>
   {% if campaign.tested_at %}
   <p>{{ ui.icon("check-circle") }} Đã gửi thử lúc {{ campaign.tested_at | vn_datetime }} bởi {{ campaign.tested_by }}. Mở hộp thư để kiểm tra.</p>
   {% if test_stale %}{{ ui.alert("Nội dung đã thay đổi kể từ lần gửi thử — gửi thử lại trước khi gửi thật.", "warning") }}{% endif %}
@@ -336,10 +380,26 @@
 {% endif %}
 {{ wizard_nav() }}
 </section>
+<script>
+  // ← →: đổi người nhận ngay tại chỗ (không tải lại cả trang, giữ vị trí cuộn). Lỗi mạng thì đi link như thường.
+  if (!window.previewNavBound) (window.previewNavBound = true) && document.addEventListener("click", async (e) => {
+    const link = e.target.closest(".preview-nav a[href]");
+    if (!link || link.getAttribute("aria-disabled") || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    try {
+      const r = await fetch(link.href, { headers: { accept: "text/html" } });
+      const next = new DOMParser().parseFromString(await r.text(), "text/html").getElementById("step-6");
+      if (!r.ok || !next) throw new Error();
+      document.getElementById("step-6").replaceWith(next);
+      history.replaceState(null, "", link.href);
+      next.querySelector(".preview-nav a:not([aria-disabled])")?.focus({ preventScroll: true });
+    } catch { location.href = link.href; }
+  });
+</script>
 {% endif %}
 
 {% if current == 7 %}
-<section class="step current" id="step-7">
+<section class="step current" data-inplace id="step-7">
 <h2 id="launch">{{ ui.icon(ui.STEPS[6][1], "icon-lg") }} Bước 7: xác nhận gửi <a class="help" href="/guide#buoc-7" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 7">?</a></h2>
 <form method="post" action="/campaigns/{{ campaign.id }}/launch" class="launch">
   <div class="card launch-summary">
