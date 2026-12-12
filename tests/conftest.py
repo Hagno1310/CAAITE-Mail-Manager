@@ -28,9 +28,10 @@ def db_url() -> str:
 @pytest.fixture
 def settings_for(db_url):
     from app.config import load_settings
-    from tests.support import BASE_ENV
+    from tests.support import BASE_ENV, PROD_ENV
 
-    return lambda env="dev": load_settings({**BASE_ENV, "DATABASE_URL": db_url, "APP_ENV": env})
+    return lambda env="dev": load_settings({**BASE_ENV, "DATABASE_URL": db_url, "APP_ENV": env,
+                                            **(PROD_ENV if env == "prod" else {})})
 
 
 @pytest.fixture
@@ -38,7 +39,7 @@ def clean_db(db_url):
     """Xoá sạch dữ liệu trước mỗi test dùng DB."""
     engine = create_engine(db_url)
     with engine.begin() as c:
-        c.execute(text("TRUNCATE campaign_rows, campaign_recipients, campaigns, templates, suppressions RESTART IDENTITY CASCADE"))
+        c.execute(text("TRUNCATE campaign_rows, campaign_recipients, campaigns, templates, suppressions, users RESTART IDENTITY CASCADE"))
     engine.dispose()
 
 

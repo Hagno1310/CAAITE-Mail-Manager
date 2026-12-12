@@ -15,6 +15,8 @@ Tên tiếng Việt dùng khi trao đổi; tên trong ngoặc là tên cố đ�
 | Danh sách chặn | Không nhận mail nữa (đã huỷ nhận mail, địa chỉ hỏng hoặc báo spam) | `suppression` |
 | Upload / CSV UTF-8 / sheet | Tải lên file Excel / file CSV / trang tính (sheet) | — |
 | Kiểm tra lại | Kiểm tra lại danh sách | — |
+| Quản trị viên | Quản trị viên — email trong `ALLOWED_EMAILS`, cấp quyền cho người khác | `admin` |
+| Người dùng | Người dùng — được quản trị viên cấp quyền ở trang Tài khoản | `users` |
 
 Tên dễ hiểu sinh ở một chỗ: `app/mapping.py` → `label()` (filter Jinja `label`).
 

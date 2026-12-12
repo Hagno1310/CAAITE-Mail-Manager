@@ -15,7 +15,9 @@ UNSUB = "http://localhost:8000/unsubscribe/tok"
 
 
 def settings(env="dev", **extra):
-    return load_settings({**BASE_ENV, "APP_ENV": env, **extra})
+    from tests.support import PROD_ENV
+
+    return load_settings({**BASE_ENV, "APP_ENV": env, **(PROD_ENV if env == "prod" else {}), **extra})
 
 
 class FakeSMTP:

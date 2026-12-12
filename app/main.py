@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import create_engine, text
 
 from app import (
+    accounts_page,
     auth,
     campaigns,
     course_images,
@@ -58,6 +59,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     templates.env.filters["label"] = mapping.label
     templates.env.filters["sample_subject"] = mail_templates.sample_subject  # tên dễ hiểu cho biến / trường khoá học
     templates.env.globals["signed_in_email"] = auth.signed_in_email
+    templates.env.globals["is_admin"] = auth.is_admin
 
     auth.install(app, settings, templates)
     app.include_router(mail_templates.build_router(templates))
@@ -65,6 +67,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     campaigns.install(app, templates)
     app.include_router(unsubscribe.build_router(templates))
     app.include_router(suppressions_page.build_router(templates))
+    app.include_router(accounts_page.build_router(templates))
     app.include_router(ses_webhook.build_router())
     course_images.install(app, settings)
 

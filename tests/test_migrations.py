@@ -3,7 +3,7 @@ from sqlalchemy import create_engine, inspect
 
 from tests.support import alembic_config
 
-TABLES = {"templates", "campaigns", "campaign_recipients", "suppressions", "campaign_rows"}
+TABLES = {"templates", "campaigns", "campaign_recipients", "suppressions", "campaign_rows", "users"}
 
 
 def tables(url):
@@ -14,7 +14,7 @@ def tables(url):
         engine.dispose()
 
 
-def test_upgrade_creates_the_four_tables(db_url):
+def test_upgrade_creates_all_tables(db_url):
     assert tables(db_url) == TABLES
 
 

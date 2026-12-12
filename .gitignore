@@ -6,3 +6,4 @@ data/
 *.xlsx
 *.xls
 *.csv
+backups/

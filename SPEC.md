@@ -43,9 +43,10 @@ Giúp nhân viên Trung tâm gửi mail giới thiệu khoá học tới ~2000 n
 | `/webhooks/ses` | Public (AWS SNS), có xác thực chữ ký SNS |
 | `/public/course-images/*` | Public (ảnh khoá học hiển thị trong mail) |
 | `/healthz`, `/login`, `/login/google`, `/auth/callback` | Public (healthcheck Docker, luồng đăng nhập) |
-| Mọi đường dẫn khác | Phải đăng nhập Google bằng email có trong `ALLOWED_EMAILS` |
+| `/accounts` | Chỉ quản trị viên (email trong `ALLOWED_EMAILS`) |
+| Mọi đường dẫn khác | Phải đăng nhập Google bằng email của quản trị viên hoặc người được cấp quyền ở trang Tài khoản |
 
-Phiên đăng nhập hết hạn cứng sau 12 giờ kể từ lúc đăng nhập (không gia hạn khi dùng), và mất hiệu lực ngay khi email bị bỏ khỏi `ALLOWED_EMAILS` (sau khi khởi động lại app). Mọi request POST từ trình duyệt phải có `Origin` trùng `APP_BASE_URL` (chống CSRF từ subdomain khác); vì vậy dev phải mở đúng `http://localhost:8000`. Chỉ có một vai trò người dùng. Mọi hành động ghi lại `created_by`/`sent_by` (email người đăng nhập).
+Phiên đăng nhập hết hạn cứng sau 12 giờ kể từ lúc đăng nhập (không gia hạn khi dùng), và mất hiệu lực ngay khi quản trị viên thu hồi quyền ở trang Tài khoản (kiểm tra ở mọi request), hoặc khi email bị bỏ khỏi `ALLOWED_EMAILS` (sau khi khởi động lại app). Mọi request POST từ trình duyệt phải có `Origin` trùng `APP_BASE_URL` (chống CSRF từ subdomain khác); vì vậy dev phải mở đúng `http://localhost:8000`. Hai vai trò: **quản trị viên** (`ALLOWED_EMAILS` trong `.env`; không thêm/bớt được qua giao diện, nên không tự khoá mình ra ngoài) cấp và thu hồi quyền cho **người dùng** (bảng `users`); người dùng làm được mọi việc trừ trang Tài khoản. Mọi hành động ghi lại `created_by`/`sent_by` (email người đăng nhập).
 
 ## 3. Cấu hình (biến môi trường)
 
@@ -59,7 +60,7 @@ DATABASE_URL=postgresql+psycopg://...   # driver psycopg 3
 # Google OAuth
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
-ALLOWED_EMAILS=a@gmail.com,b@ptitai.org   # danh sách email được đăng nhập
+ALLOWED_EMAILS=a@gmail.com,b@ptitai.org   # quản trị viên; người dùng khác cấp ở trang Tài khoản
 
 # SES SMTP (đã có sẵn)
 SMTP_HOST=email-smtp.<region>.amazonaws.com

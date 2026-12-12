@@ -1,0 +1,67 @@
+# Prod: docker compose -f docker-compose.prod.yml up -d --build   (xem docs/DEPLOY.md)
+# Biến lấy từ .env: APP_DOMAIN, POSTGRES_PASSWORD, và toàn bộ cấu hình app.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mailtools
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD trong .env}
+      POSTGRES_DB: mailtools
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mailtools"]
+      interval: 2s
+      retries: 15
+
+  app:
+    build:
+      context: .
+      args:
+        UV_SYNC_ARGS: --no-dev
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Ghép từ POSTGRES_PASSWORD để không phải khai hai lần.
+      DATABASE_URL: postgresql+psycopg://mailtools:${POSTGRES_PASSWORD}@db:5432/mailtools
+    volumes:
+      - appdata:/app/data   # ảnh khoá học
+    depends_on:
+      db:
+        condition: service_healthy
+    # Một process uvicorn = một worker gửi (ADR 0002). Chỉ Caddy gọi tới app, nên tin header X-Forwarded-*.
+    command: sh -c "alembic upgrade head && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?đặt APP_DOMAIN trong .env, vd. mail.ptitai.org}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data   # chứng chỉ — mất volume này là phải xin lại
+    depends_on:
+      - app
+
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backups:/backups
+      - ./docker/backup.sh:/backup.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["sh", "/backup.sh"]
+
+volumes:
+  pgdata:
+  appdata:
+  caddydata:

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "components.html" as ui %}
+{% block title %}Tài khoản · MailTools{% endblock %}
+{% block content %}
+<h1>Tài khoản</h1>
+<p class="muted">Chỉ những người trong danh sách này đăng nhập được MailTools và gửi mail tới sinh viên. Đăng nhập bằng tài khoản Google đúng email được cấp. Thu hồi quyền có hiệu lực ngay, kể cả khi người đó đang đăng nhập.</p>
+{{ ui.alert(error, "error", flash=True) }}
+{{ ui.alert(notice, "notice", flash=True) }}
+
+<form method="post" action="/accounts" class="card">
+  <h3>Cấp quyền cho người mới</h3>
+  <div class="cols">
+    {{ ui.field("email", "Email Google", type="email", attrs={"required": True, "class": "full", "placeholder": "ten@ptit.edu.vn", "autocomplete": "off"}) }}
+    {{ ui.field("note", "Ghi chú (không bắt buộc)", hint="Ví dụ: tên, phòng ban.", attrs={"class": "full"}) }}
+  </div>
+  <button type="submit">Cấp quyền</button>
+</form>
+
+<div class="table-wrap">
+<table class="list">
+  <thead><tr><th>Email</th><th>Vai trò</th><th>Ghi chú</th><th>Cấp bởi</th><th>Từ lúc</th><th></th></tr></thead>
+  <tbody>
+  {% for email in admins %}
+    <tr><td>{{ email }}</td><td><span class="badge badge-scheduled">Quản trị viên</span></td>
+      <td class="muted">Đặt trong file cấu hình (ALLOWED_EMAILS)</td><td></td><td></td><td></td></tr>
+  {% endfor %}
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.email }}</td>
+      <td><span class="badge">Người dùng</span></td>
+      <td>{{ r.note or "" }}</td>
+      <td>{{ r.added_by or "" }}</td>
+      <td class="nowrap">{{ r.created_at | vn_datetime }}</td>
+      <td><form class="inline" method="post" action="/accounts/delete" onsubmit='return confirm({{ ("Thu hồi quyền của " ~ r.email ~ "? Người này bị đăng xuất ngay và không gửi mail được nữa.") | tojson }})'>
+        <input type="hidden" name="email" value="{{ r.email }}"><button type="submit" class="btn-danger btn-sm">Thu hồi quyền</button></form></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if not rows %}<p class="muted">Chưa cấp quyền cho ai ngoài quản trị viên.</p>{% endif %}
+{% endblock %}

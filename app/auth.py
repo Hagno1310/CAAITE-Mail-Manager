@@ -1,5 +1,6 @@
-"""Đăng nhập Google, chỉ cho email trong ALLOWED_EMAILS (SPEC mục 2 — Truy cập)."""
+"""Đăng nhập Google: chỉ quản trị viên (ALLOWED_EMAILS) và người được cấp quyền ở trang Tài khoản (SPEC mục 2 — Truy cập)."""
 
+import asyncio
 import logging
 import time
 from typing import Annotated
@@ -12,7 +13,10 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
+from sqlalchemy import select
+
 from app.config import Settings
+from app.db import users
 
 log = logging.getLogger("mailtools")
 now = time.time  # test thay được để kiểm tra hết hạn
@@ -32,10 +36,31 @@ class LoginFailed(Exception):
     """Google không trả về được người dùng (người dùng từ chối, state sai, lỗi mạng...)."""
 
 
-def is_signed_in(request: Request) -> bool:
-    """Còn hiệu lực khi email vẫn trong ALLOWED_EMAILS và đăng nhập chưa quá 12 giờ (hạn cứng, không gia hạn)."""
+def is_allowed(app, email: str | None) -> bool:
+    """Quản trị viên, hoặc người đang có trong bảng users (xoá là mất quyền ngay, kể cả phiên đang mở)."""
+    if not email:
+        return False
+    if email in app.state.settings.allowed_emails:
+        return True
+    with app.state.engine.connect() as c:
+        return c.execute(select(users.c.email).where(users.c.email == email)).first() is not None
+
+
+def is_admin(request: Request) -> bool:
+    return request.session.get("user") in request.app.state.settings.allowed_emails
+
+
+def require_admin(request: Request) -> None:
+    if not is_admin(request):
+        raise HTTPException(403, "Chỉ quản trị viên được quản lý tài khoản")
+
+
+async def is_signed_in(request: Request) -> bool:
+    """Còn hiệu lực khi email vẫn được phép và đăng nhập chưa quá 12 giờ (hạn cứng, không gia hạn)."""
     user, login_at = request.session.get("user"), request.session.get("login_at", 0)
-    return user in request.app.state.settings.allowed_emails and now() - login_at <= SESSION_MAX_AGE
+    if now() - login_at > SESSION_MAX_AGE:
+        return False
+    return await asyncio.to_thread(is_allowed, request.app, user)
 
 
 def _origin(url: str) -> str:
@@ -49,7 +74,7 @@ class LoginRequired(BaseHTTPMiddleware):
         origin = request.headers.get("origin")
         if request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None                 and origin != _origin(request.app.state.settings.app_base_url):
             return PlainTextResponse("Yêu cầu khác nguồn bị từ chối", status_code=403)
-        if is_public(request.url.path) or is_signed_in(request):
+        if is_public(request.url.path) or await is_signed_in(request):
             return await call_next(request)
         request.session.clear()
         return RedirectResponse("/login", status_code=303)
@@ -110,7 +135,7 @@ def build_router(settings: Settings, templates: Jinja2Templates) -> APIRouter:
     def callback(request: Request, identity: Annotated[dict, Depends(google_identity)]):
         email = (identity.get("email") or "").strip().lower()
         request.session.clear()
-        if not identity.get("email_verified") or email not in settings.allowed_emails:
+        if not identity.get("email_verified") or not is_allowed(request.app, email):
             return templates.TemplateResponse(
                 request, "login.html", {"error": f"Email {email or '(không rõ)'} không có quyền dùng MailTools."},
                 status_code=403,

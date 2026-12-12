@@ -1,0 +1,5 @@
+# Caddy tự lấy và gia hạn chứng chỉ Let's Encrypt cho APP_DOMAIN (cần DNS trỏ về server, mở cổng 80 và 443).
+{$APP_DOMAIN} {
+	encode gzip
+	reverse_proxy app:8000
+}

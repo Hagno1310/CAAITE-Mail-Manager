@@ -80,3 +80,12 @@ suppressions = Table(
     Column("detail", Text),
     Column("created_at", DateTime(timezone=True), server_default=func.now()),
 )
+
+# Người được quản trị viên cấp quyền dùng MailTools. Quản trị viên (ALLOWED_EMAILS) không nằm ở đây.
+users = Table(
+    "users", metadata,
+    Column("email", Text, primary_key=True),
+    Column("note", Text),
+    Column("added_by", Text),
+    Column("created_at", DateTime(timezone=True), server_default=func.now()),
+)

@@ -62,6 +62,12 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     if get_str("APP_ENV") == "prod" and not get_str("MAIL_REPLY_TO"):
         # Địa chỉ thật để người nhận trả lời / xin nhận lại mail (List-Unsubscribe mailto, trang huỷ nhận mail).
         raise ConfigError("Thiếu biến môi trường bắt buộc ở prod: MAIL_REPLY_TO. Xem docs/SETUP.md mục 3")
+    if get_str("APP_ENV") == "prod" and not get_str("APP_BASE_URL").startswith("https://"):
+        # Cookie đăng nhập ở prod là https_only: base URL http:// làm đăng nhập hỏng mà không báo lỗi.
+        raise ConfigError("Ở prod APP_BASE_URL phải bắt đầu bằng https://. Xem docs/DEPLOY.md")
+    key = get_str("SECRET_KEY")
+    if get_str("APP_ENV") == "prod" and (len(key) < 32 or key.startswith("<")):
+        raise ConfigError("Ở prod SECRET_KEY phải là chuỗi ngẫu nhiên ≥ 32 ký tự (chưa thay giá trị mẫu?). Xem .env.example")
     if get_str("APP_ENV") not in ("dev", "prod"):
         raise ConfigError(f"APP_ENV phải là 'dev' hoặc 'prod', đang là {get_str('APP_ENV')!r}")
 

@@ -20,7 +20,7 @@ def test_blank_value_counts_as_missing():
 
 
 def test_dev_mail_redirect_only_required_in_dev():
-    env = {**BASE, "APP_ENV": "prod"}
+    env = {**BASE, "APP_ENV": "prod", "APP_BASE_URL": "https://mail.ptitai.org"}
     del env["DEV_MAIL_REDIRECT"]
     assert load_settings(env).app_env == "prod"
 
@@ -64,3 +64,22 @@ def test_prod_requires_a_real_reply_to_address():
     with pytest.raises(ConfigError, match="MAIL_REPLY_TO"):
         load_settings({**BASE_ENV, "APP_ENV": "prod", "MAIL_REPLY_TO": ""})
     assert load_settings({**BASE_ENV, "APP_ENV": "dev", "MAIL_REPLY_TO": ""}).mail_reply_to == ""
+
+
+PROD = {**BASE, "APP_ENV": "prod", "APP_BASE_URL": "https://mail.ptitai.org", "MAIL_REPLY_TO": "tuyensinh@ptitai.org"}
+
+
+def test_prod_config_accepted():
+    assert load_settings(PROD).app_env == "prod"
+
+
+def test_prod_requires_https_base_url():
+    """Cookie đăng nhập ở prod chỉ gửi qua HTTPS: base URL http:// làm đăng nhập hỏng không báo lỗi."""
+    with pytest.raises(ConfigError, match="https://"):
+        load_settings({**PROD, "APP_BASE_URL": "http://mail.ptitai.org"})
+
+
+@pytest.mark.parametrize("key", ['<chạy: python -c "import secrets;print(secrets.token_urlsafe(48))">', "changeme"])
+def test_prod_rejects_placeholder_or_short_secret_key(key):
+    with pytest.raises(ConfigError, match="SECRET_KEY"):
+        load_settings({**PROD, "SECRET_KEY": key})

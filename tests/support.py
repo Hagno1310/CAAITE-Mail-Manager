@@ -1,5 +1,8 @@
 from alembic.config import Config
 
+# Prod bắt buộc https:// (cookie đăng nhập https_only).
+PROD_ENV = {"APP_ENV": "prod", "APP_BASE_URL": "https://mail.example.org"}
+
 BASE_ENV = {
     "APP_ENV": "dev",
     "APP_BASE_URL": "http://localhost:8000",

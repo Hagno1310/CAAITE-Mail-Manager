@@ -1,5 +1,8 @@
 .env
-.venv
 .git
+.venv
 data
+backups
 **/__pycache__
+.pytest_cache
+graphify-out

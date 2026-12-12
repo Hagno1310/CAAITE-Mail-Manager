@@ -17,7 +17,7 @@
   <header class="site-header">
     <div class="inner">
       {% set user = signed_in_email(request) %}
-      {% if user %}<a class="brand" href="/"><img src="/static/logo.png" alt="CAAITE"><strong>MailTools</strong><span>Trung tâm Đào tạo chuyên sâu AI</span></a>
+      {% if user %}<a class="brand" href="/"><img src="/static/logo.png" alt="CAAITE"><strong>MailTools</strong></a>
       {% else %}<span class="brand"><img src="/static/logo.png" alt="CAAITE"><strong>Trung tâm Đào tạo chuyên sâu AI – PTIT</strong></span>{% endif %}
       {% if user %}
       {% set path = request.url.path %}
@@ -26,6 +26,7 @@
         <a href="/campaigns"{% if path.startswith("/campaigns") %} aria-current="page"{% endif %}>Đợt gửi</a>
         <a href="/templates"{% if path.startswith("/templates") %} aria-current="page"{% endif %}>Mẫu mail</a>
         <a href="/suppressions"{% if path.startswith("/suppressions") %} aria-current="page"{% endif %}>Không nhận mail</a>
+        {% if is_admin(request) %}<a href="/accounts"{% if path.startswith("/accounts") %} aria-current="page"{% endif %}>Tài khoản</a>{% endif %}
       </nav>
       <form class="site-user" method="post" action="/logout"><span class="user-email">{{ user }}</span> <button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
       {% endif %}
