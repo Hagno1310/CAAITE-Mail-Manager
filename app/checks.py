@@ -26,11 +26,16 @@ class Report:
     invalid: list[tuple[int, str]] = field(default_factory=list)  # (dòng, email) sai định dạng
     missing: list[tuple[int, str, str]] = field(default_factory=list)  # (dòng, cột trống, email) — chặn gửi
     outside_domain: list[tuple[int, str]] = field(default_factory=list)  # chỉ cảnh báo, vẫn nằm trong valid
+    skip_missing: bool = False  # #27: người dùng đã bấm "Bỏ qua các dòng thiếu dữ liệu"
+
+    @property
+    def missing_rows(self) -> int:
+        return len({row for row, _, _ in self.missing})
 
     @property
     def blocked(self) -> bool:
-        """Còn dòng thiếu dữ liệu thì không qua được bước 6."""
-        return bool(self.missing)
+        """Còn dòng thiếu dữ liệu thì không qua được bước 6 — trừ khi người dùng chọn bỏ qua các dòng đó."""
+        return bool(self.missing) and not self.skip_missing
 
     @property
     def summary(self) -> str:
@@ -43,8 +48,8 @@ class Report:
                    (len(self.suppressed), "không nhận mail nữa")]
         if total := sum(n for n, _ in removed):
             text += f" · Đã loại {total}: " + ", ".join(f"{n} {label}" for n, label in removed if n)
-        if missing := len({row for row, _, _ in self.missing}):
-            text += f" · {missing} dòng thiếu dữ liệu"
+        if missing := self.missing_rows:
+            text += f" · {missing} dòng thiếu dữ liệu" + (" (bỏ qua)" if self.skip_missing else "")
         return text
 
     def problem_lists(self) -> list[tuple[str, list[str], str]]:

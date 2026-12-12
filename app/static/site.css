@@ -491,3 +491,5 @@ a.public-brand { text-decoration: none; margin-bottom: var(--s-3); }
 .tile-foot .tile-cta { margin-top: 0; font-size: 13px; white-space: nowrap; }
 .tile-foot .tile-cta .icon { width: 15px; height: 15px; }
 .launch-confirm .launch-row + p { margin: var(--s-3) 0 0; }
+.missing-box { max-width: 46rem; }
+.missing-box .actions { margin-top: var(--s-2); }

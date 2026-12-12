@@ -1,6 +1,6 @@
 """Bảng dùng trong code (SQLAlchemy Core). Schema thật do Alembic quản lý (migrations/)."""
 
-from sqlalchemy import JSON, Column, DateTime, Integer, MetaData, Table, Text, func
+from sqlalchemy import Boolean, JSON, Column, DateTime, Integer, MetaData, Table, Text, func
 
 metadata = MetaData()
 
@@ -33,6 +33,7 @@ campaigns = Table(
     Column("tested_at", DateTime(timezone=True)),
     Column("tested_by", Text),
     Column("test_hash", Text),
+    Column("skip_missing", Boolean, nullable=False, server_default="false"),  # #27: bỏ qua dòng thiếu dữ liệu
     Column("reply_to", Text),
     Column("status", Text, nullable=False, server_default="draft"),
     Column("status_note", Text),

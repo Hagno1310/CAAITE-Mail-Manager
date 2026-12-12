@@ -172,6 +172,7 @@ def check_recipients(conn, campaign: dict, mapping_: dict) -> tuple[checks.Repor
     current = render.find_variables(subject, html)  # biến đã bỏ khỏi mẫu mail không còn bắt buộc có dữ liệu
     mapping_ = {**mapping_, "variables": {v: m for v, m in mapping_["variables"].items() if v in current}}
     report = checks.check_rows(data, mapping_, suppressed)
+    report.skip_missing = bool(campaign.get("skip_missing"))
     already: dict[int, set[str]] = {}
     if campaign["course_id"] is not None and report.valid:
         r, camp = recipients_table, campaigns_table
@@ -546,7 +547,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         rows = campaign_rows_table
         with request.app.state.engine.begin() as c:  # một transaction: thay dữ liệu cũ hoặc không đổi gì
             # File mới: bỏ bảng map cũ, phải map lại ở bước 4 — gợi ý lấy từ templates.last_mapping, cột nhớ theo tên.
-            update_draft(request, campaign["id"], conn=c, mapping=null(),
+            update_draft(request, campaign["id"], conn=c, mapping=null(), skip_missing=False,
                          wizard_step=case((table.c.wizard_step >= 3, 4), else_=table.c.wizard_step),
                          upload_name=filename, upload_sheet=upload.sheet, upload_columns=upload.columns)
             c.execute(rows.delete().where(rows.c.campaign_id == campaign["id"]))
@@ -621,7 +622,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
 
         def save():  # kiểm tra 10.000 dòng ~1 giây: chạy ngoài event loop
             with engine.begin() as c:
-                update_draft(request, campaign_id, conn=c, mapping=result,
+                update_draft(request, campaign_id, conn=c, mapping=result, skip_missing=False,
                              wizard_step=func.greatest(table.c.wizard_step, 5))
                 c.execute(mail_templates_table.update().where(mail_templates_table.c.id == template["id"])
                           .values(last_mapping=result))
@@ -811,6 +812,15 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
             with request.app.state.engine.begin() as c:
                 update_draft(request, campaign_id, conn=c, wizard_step=table.c.wizard_step)  # khoá: vẫn là nháp
                 save_recipients(c, campaign_id, bool(skip_sent))
+        return RedirectResponse(f"/campaigns/{campaign_id}?step=5", status_code=303)
+
+    @router.post("/{campaign_id:int}/skip-missing")
+    def skip_missing(request: Request, campaign_id: int, on: Annotated[str, Form()] = ""):
+        """#27: bỏ qua (hoặc hoàn tác) các dòng thiếu dữ liệu — không gửi cho các dòng đó, đi tiếp với người còn lại."""
+        draft_or_409(request, campaign_id)
+        with request.app.state.engine.begin() as c:
+            update_draft(request, campaign_id, conn=c, skip_missing=bool(on))
+        request.session["flash_notice"] = "Đã bỏ qua các dòng thiếu dữ liệu" if on else "Đã hoàn tác — cần bổ sung dữ liệu"
         return RedirectResponse(f"/campaigns/{campaign_id}?step=5", status_code=303)
 
     @router.get("/{campaign_id:int}/errors.csv")

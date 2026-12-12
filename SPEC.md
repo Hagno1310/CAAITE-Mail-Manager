@@ -143,7 +143,7 @@ Mỗi biến hiện trên một dòng, có dropdown chọn nguồn:
 
 | Email đã nhận mail về **cùng khoá học** trong đợt gửi trước (đã ở trạng thái `sent`) | **Chỉ cảnh báo**, ví dụ "1500 người đã nhận mail về khoá này trong đợt #12". Có checkbox "Bỏ qua những người này", mặc định không tick |
 
-Còn dòng thiếu dữ liệu thì không qua được bước 6.
+Còn dòng thiếu dữ liệu thì không qua được bước 6 — trừ khi người dùng chủ động bấm "Bỏ qua N dòng thiếu dữ liệu và gửi cho M người còn lại" (có hộp xác nhận; lưu ở `campaigns.skip_missing`, bấm "Hoàn tác" để chặn lại). Các dòng bị bỏ qua không vào người nhận, không có trong gửi thử/gửi thật; vẫn có trong CSV lỗi để gửi bù. Tải file mới hoặc lưu lại bảng map thì lựa chọn này trở về mặc định (chặn). (#27, chốt 12/12/2026.)
 
 Mỗi màn chỉ hiện một bước (`/campaigns/{id}?step=N`), có thanh bước, tóm tắt các bước đã xong kèm link sửa, nút "Quay lại" / "Tiếp tục". Không nhảy quá bước xa nhất đã tới. (Chốt 12/12/2026, #23.)
 

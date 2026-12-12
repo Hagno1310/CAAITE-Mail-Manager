@@ -242,12 +242,12 @@
 <section class="step current" id="step-5">
 <h2>{{ ui.icon(ui.STEPS[4][1], "icon-lg") }} Bước 5: kiểm tra dữ liệu <a class="help" href="/guide#buoc-5" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 5">?</a></h2>
 {% set removed = report.duplicates|length + report.invalid|length + report.suppressed|length %}
-{% set missing_rows = report.missing | map(attribute=0) | unique | list | length %}
+{% set missing_rows = report.missing_rows %}
 <div class="kpis">
   {{ ui.kpi(report.valid|length, "Sẽ gửi", "send", "ok") }}
   {% if report.outside_domain %}{{ ui.kpi(report.outside_domain|length, "Ngoài PTIT (vẫn gửi)", "alert", "warn") }}{% endif %}
   {{ ui.kpi(removed, "Đã loại", "ban", "muted" if removed else "zero") }}
-  {% if missing_rows %}{{ ui.kpi(missing_rows, "Dòng thiếu dữ liệu", "alert-circle", "bad") }}{% endif %}
+  {% if missing_rows %}{{ ui.kpi(missing_rows, "Thiếu dữ liệu (bỏ qua)" if report.skip_missing else "Dòng thiếu dữ liệu", "alert-circle", "muted" if report.skip_missing else "bad") }}{% endif %}
 </div>
 <p class="muted">{{ report.summary }}</p>
 {% if out_of_date %}{{ ui.alert('Kết quả kiểm tra đã thay đổi (có người vừa huỷ nhận mail hoặc vừa được gửi mail) — bấm "Kiểm tra lại danh sách" để cập nhật.', "warning") }}{% endif %}
@@ -259,14 +259,30 @@
   </details>
   {% endif %}
 {% endmacro %}
-{% if report.blocked %}
-<div class="error" role="alert">
-  <strong>Chưa sang được bước 6:</strong> bổ sung dữ liệu các dòng dưới đây trong file Excel rồi <a href="{{ step_url }}3">tải lên lại ở bước 3</a>.
+{% if report.missing %}
+{% set rest = report.valid | length %}
+<div class="{{ 'warning' if report.skip_missing else 'error' }} missing-box"{% if not report.skip_missing %} role="alert"{% endif %}>
+  {% if report.skip_missing %}
+  <strong>Đã bỏ qua {{ missing_rows }} dòng thiếu dữ liệu</strong> — các dòng này không được gửi. Muốn gửi bù: bổ sung trong file Excel rồi tạo đợt gửi khác (tải CSV bên dưới).
+  {% else %}
+  <strong>Chưa sang được bước 6:</strong> {{ missing_rows }} dòng thiếu dữ liệu. Bổ sung trong file Excel rồi <a href="{{ step_url }}3">tải lên lại ở bước 3</a>, hoặc bỏ qua các dòng này.
+  {% endif %}
   <ul>{% for row, col, _ in report.missing[:shown] %}<li>dòng Excel số {{ row }} — thiếu cột "{{ col }}"</li>{% endfor %}</ul>
   {% if report.missing|length > shown %}<p>… và {{ report.missing|length - shown }} ô trống nữa.</p>{% endif %}
+  <div class="actions tight">
+  {% if report.skip_missing %}
+    <form class="inline" method="post" action="/campaigns/{{ campaign.id }}/skip-missing"><button type="submit" class="btn-secondary btn-sm">{{ ui.icon("refresh") }} Hoàn tác</button></form>
+  {% elif rest %}
+    <form class="inline" method="post" action="/campaigns/{{ campaign.id }}/skip-missing"
+          onsubmit='return confirm({{ ("Bỏ qua %d dòng thiếu dữ liệu? Những người ở các dòng này sẽ không nhận được mail trong đợt này." % missing_rows) | tojson }})'>
+      <input type="hidden" name="on" value="1">
+      <button type="submit" class="btn-sm">Bỏ qua {{ missing_rows }} dòng thiếu dữ liệu và gửi cho {{ rest }} người còn lại</button>
+    </form>
+  {% endif %}
+  </div>
 </div>
 {% endif %}
-{% if report.blocked or report.invalid or report.duplicates or report.suppressed %}
+{% if report.missing or report.invalid or report.duplicates or report.suppressed %}
 <div class="actions"><a class="btn btn-secondary btn-sm" href="/campaigns/{{ campaign.id }}/errors.csv">Tải CSV danh sách lỗi</a></div>
 {% endif %}
 {% for title, lines, kind in report.problem_lists() %}{{ problem_list(title, lines, kind) }}{% endfor %}
