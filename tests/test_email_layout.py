@@ -49,7 +49,7 @@ LAYOUT_FORM = {
 def test_new_template_defaults_to_layout_and_saves_built_html(signed_in_client):
     client = signed_in_client
     page = client.get("/templates/new").text
-    assert "Bố cục chuẩn (khuyên dùng)" in page and "Chèn thông tin<" in page and 'name="layout_heading"' in page
+    assert "Bố cục chuẩn (khuyên dùng)" in page and "insert-bar" in page and 'name="layout_heading"' in page
     r = client.post("/templates", data=LAYOUT_FORM)
     assert r.status_code == 303
     edit = client.get(r.headers["location"]).text

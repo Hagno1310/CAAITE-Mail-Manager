@@ -7,3 +7,4 @@ data/
 *.xls
 *.csv
 backups/
+test-data/

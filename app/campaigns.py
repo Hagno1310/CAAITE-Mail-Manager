@@ -632,7 +632,7 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
                   emails: Annotated[str, Form()] = "", i: Annotated[int, Form()] = 1):
         """Gửi thử mail của người nhận đang xem trước tới 1–3 địa chỉ; không tạo người nhận (SPEC 4.2 bước 6)."""
         engine, settings = request.app.state.engine, request.app.state.settings
-        back = RedirectResponse(f"/campaigns/{campaign_id}?step=6&i={i}", status_code=303)
+        back = RedirectResponse(f"/campaigns/{campaign_id}?step=6&i={i}#test-send", status_code=303)
         campaign = draft_or_409(request, campaign_id)
         addresses = parse_test_addresses(emails)
         if addresses is None:

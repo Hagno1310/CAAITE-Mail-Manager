@@ -3,15 +3,7 @@
 {% block title %}{{ campaign.name }} · MailTools{% endblock %}
 {% block head %}
 <style>
-  .step .card, .step form.card, #course-list { max-width: 46rem; }
-  #course-list { max-height: 22rem; overflow: auto; padding: var(--s-1); }
-  #course-list label { display: block; padding: var(--s-2); border-radius: var(--radius); font-weight: 400; }
-  #course-list label:hover { background: var(--canvas); }
-  .course-image { max-width: 16rem; max-height: 9rem; float: right; margin-left: var(--s-4); border-radius: var(--radius); }
-  .preview-nav { display: flex; align-items: center; gap: var(--s-3); margin: 0 0 var(--s-3); flex-wrap: wrap; }
-  .preview-nav a, .preview-nav span[aria-hidden] { font-size: 22px; line-height: 1; text-decoration: none; padding: 2px 10px;
-    border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-  .preview-nav span[aria-hidden] { color: var(--line); }
+  .step .card, .step form.card, .pick-list { max-width: 46rem; }
   .step .mail-card { max-width: none; }
   iframe.mail-preview { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
   .step table.list td input, .step table.list td select { width: 100%; }
@@ -58,31 +50,35 @@
 <h2>{{ ui.icon(ui.STEPS[1][1], "icon-lg") }} Bước 2: chọn khoá học <a class="help" href="/guide#buoc-2" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 2">?</a></h2>
 <p class="muted">Mail giới thiệu khoá học nào? Thông tin khoá học (tên, ngày khai giảng, ảnh…) lấy từ Moodle.</p>
 {% if course %}
-<div class="card">
-  {% if course.course_image_url %}<img class="course-image" src="{{ course.course_image_url }}" alt="Ảnh khoá học">{% endif %}
-  <strong>{{ course.course_fullname }}</strong> ({{ course.course_shortname }})<br>
-  Danh mục: {{ course.course_category }} · Khai giảng: {{ course.course_startdate or "(chưa đặt)" }}
-  {% if course.course_enddate %} · Kết thúc: {{ course.course_enddate }}{% endif %}<br>
-  <span class="muted">Dữ liệu đã chốt lúc chọn, không tự đổi theo Moodle.</span>
-  <div class="actions">{{ ui.action("/campaigns/%d/course/refresh" % campaign.id, "Lấy lại dữ liệu từ Moodle", small=True) }}</div>
+<div class="card course-pick">
+  {% if course.course_image_url %}<img src="{{ course.course_image_url }}" alt="Ảnh khoá học">{% else %}<span class="course-ph">{{ ui.icon("course", "icon-lg") }}</span>{% endif %}
+  <div>
+    <span class="badge badge-done">{{ ui.icon("check") }} Đã chọn</span>
+    <h3>{{ course.course_fullname }}</h3>
+    <p class="muted">{{ ui.icon("calendar") }} Khai giảng {{ course.course_startdate or "(chưa đặt)" }}{% if course.course_enddate %} · kết thúc {{ course.course_enddate }}{% endif %}<br>{{ course.course_category }} · {{ course.course_shortname }}</p>
+    {{ ui.action("/campaigns/%d/course/refresh" % campaign.id, "Lấy lại dữ liệu từ Moodle", small=True) }}
+  </div>
 </div>
 {% endif %}
 {% if not moodle_ready %}
 {{ ui.alert(not_configured) }}
 {% else %}
+<template id="pick-icon"><span class="pick-icon">{{ ui.icon("course", "icon-lg") }}</span></template>
+<template id="pick-check"><span class="pick-check">{{ ui.icon("check") }}</span></template>
 <form method="post" action="/campaigns/{{ campaign.id }}/course">
   <div class="actions">
-    <input type="search" id="q" class="w-md" placeholder="Tìm khoá học (không cần dấu)…" aria-label="Tìm khoá học">
+    <span class="search">{{ ui.icon("search") }}<input type="search" id="q" placeholder="Tìm khoá học (không cần dấu)…" aria-label="Tìm khoá học"></span>
     <select id="category" aria-label="Danh mục"><option value="">Tất cả danh mục</option></select>
   </div>
-  <div id="course-list" class="card" aria-live="polite">Đang tải…</div>
-  <button type="submit">{{ "Đổi sang khoá đã chọn" if course else "Chọn khoá học" }} →</button>
+  <div id="course-list" class="pick-list" aria-live="polite"><p class="muted">Đang tải…</p></div>
+  <button type="submit" class="btn-lg">{{ "Đổi sang khoá đã chọn" if course else "Chọn khoá học" }} {{ ui.icon("arrow-right") }}</button>
 </form>
 <script>
   const list = document.getElementById("course-list");
   const q = document.getElementById("q");
   const category = document.getElementById("category");
   const chosen = {{ campaign.course_id | tojson }};
+  const icon = document.getElementById("pick-icon"), check = document.getElementById("pick-check");
   let timer, categoriesLoaded = false;
 
   async function load() {
@@ -96,17 +92,20 @@
       categoriesLoaded = true;
     }
     list.replaceChildren();
-    if (!data.courses.length) { list.textContent = "Không có khoá học phù hợp"; return; }
+    if (!data.courses.length) { list.textContent = "Không có khoá học phù hợp — thử từ khoá khác"; return; }
     for (const c of data.courses) {
-      const label = document.createElement("label");
+      const card = document.createElement("label");
+      card.className = "pick-card";
       const radio = Object.assign(document.createElement("input"), { type: "radio", name: "course_id", value: c.id, required: true, checked: c.id === chosen });
+      const text = document.createElement("span");
       const title = document.createElement("strong");
-      title.textContent = " " + c.course_fullname;
+      title.textContent = c.course_fullname;
       const meta = document.createElement("span");
       meta.className = "muted";
-      meta.textContent = ` — ${c.course_category} · khai giảng ${c.course_startdate || "(chưa đặt)"}`;
-      label.append(radio, title, meta);
-      list.append(label);
+      meta.textContent = `${c.course_category} · khai giảng ${c.course_startdate || "(chưa đặt)"}`;
+      text.append(title, meta);
+      card.append(radio, icon.content.cloneNode(true), text, check.content.cloneNode(true));
+      list.append(card);
     }
   }
   q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 300); });
@@ -156,7 +155,7 @@
     <img src="/static/illustrations/upload.svg" alt="" width="150" height="100">
     <span class="dz-text"><strong>{{ "Thay bằng file khác" if campaign.upload_name else "Kéo file Excel vào đây" }}</strong>
       <span>hoặc <u>bấm để chọn file</u> · .xlsx, .csv · tối đa {{ limits.rows }} người, {{ limits.size }}</span></span>
-    <input type="file" id="file" name="file" accept=".xlsx,.csv" required>
+    <input type="file" id="file" aria-label="Chọn file Excel người nhận" name="file" accept=".xlsx,.csv" required>
   </label>
   <div class="actions">
     <button type="submit" class="dz-submit{{ ' btn-secondary' if campaign.upload_name }}">{{ ui.icon("upload") }} Tải lên</button>
@@ -293,27 +292,27 @@
 <section class="step current" id="step-6">
 <h2 id="preview">{{ ui.icon(ui.STEPS[5][1], "icon-lg") }} Bước 6: xem trước & gửi thử <a class="help" href="/guide#buoc-6" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 6">?</a></h2>
 <p class="muted">Đây đúng là mail từng người sẽ nhận. Gửi thử cho chính mình để xem trên hộp thư thật trước khi gửi.</p>
-<nav aria-label="Duyệt người nhận" class="preview-nav">
-  {% if p.position > 1 %}<a href="{{ step_url }}6&i={{ p.position - 1 }}" aria-label="Người nhận trước">‹</a>{% else %}<span class="muted" aria-hidden="true">‹</span>{% endif %}
-  <span>Người nhận {{ p.position }}/{{ p.total }}: <strong>{{ p.email }}</strong> <span class="muted">(dòng Excel số {{ p.row_number }})</span></span>
-  {% if p.position < p.total %}<a href="{{ step_url }}6&i={{ p.position + 1 }}" aria-label="Người nhận sau">›</a>{% else %}<span class="muted" aria-hidden="true">›</span>{% endif %}
+<nav aria-label="Duyệt người nhận" class="preview-nav card">
+  <a class="btn btn-secondary btn-icon" href="{{ step_url }}6&i={{ p.position - 1 }}" aria-label="Người nhận trước"{% if p.position <= 1 %} aria-disabled="true" tabindex="-1"{% endif %}>{{ ui.icon("arrow-left") }}</a>
+  <span class="who"><span class="muted">Người nhận {{ p.position }}/{{ p.total }} · dòng Excel {{ p.row_number }}</span><strong>{{ p.email }}</strong></span>
+  <a class="btn btn-secondary btn-icon" href="{{ step_url }}6&i={{ p.position + 1 }}" aria-label="Người nhận sau"{% if p.position >= p.total %} aria-disabled="true" tabindex="-1"{% endif %}>{{ ui.icon("arrow-right") }}</a>
 </nav>
 {% if p.error %}
 {{ ui.alert("Không render được mail cho người nhận này: " ~ p.error) }}
 {% else %}
 <div class="card mail-card">
-  <p>Tiêu đề: <strong>{{ p.mail.subject }}</strong></p>
+  <p class="subject-line">{{ ui.icon("mail") }} <strong>{{ p.mail.subject }}</strong></p>
   <iframe class="mail-preview" sandbox srcdoc="{{ p.mail.html }}" title="Mail gửi tới {{ p.email }}"></iframe>
 </div>
-<form method="post" action="/campaigns/{{ campaign.id }}/test" class="card">
+<form method="post" action="/campaigns/{{ campaign.id }}/test" class="card" id="test-send">
   <input type="hidden" name="i" value="{{ p.position }}">
-  <h3>Gửi thử</h3>
+  <h3>{{ ui.icon("send") }} Gửi thử</h3>
   <label for="test-emails">Gửi mail của người nhận đang xem tới 1–3 email (cách nhau bởi dấu phẩy)</label>
   <div class="actions"><input id="test-emails" name="emails" value="{{ user }}" type="email" multiple required class="w-md" autocomplete="email">
-  <button type="submit" class="{{ 'btn-secondary' if campaign.tested_at and not test_stale }}">Gửi thử</button></div>
-  <p class="muted">Tiêu đề thêm [TEST].{% if settings.is_dev %} Chế độ dev: mail thực tế về {{ settings.dev_mail_redirect }}.{% endif %}</p>
+  <button type="submit" class="{{ 'btn-secondary' if campaign.tested_at and not test_stale }}">{{ ui.icon("send") }} Gửi thử</button></div>
+  <p class="muted">Tiêu đề thêm [TEST].{% if settings.is_dev %} Chế độ dev: mail thực tế về {{ settings.dev_mail_redirect }}.{% endif %}{% if "localhost" in settings.app_base_url or "127.0.0.1" in settings.app_base_url %} Ảnh khoá học sẽ không hiện trong hộp thư: Gmail không tải được ảnh từ {{ settings.app_base_url }} — lên server có tên miền thật thì hiện bình thường.{% endif %}</p>
   {% if campaign.tested_at %}
-  <p>Đã gửi thử lúc {{ campaign.tested_at | vn_datetime }} bởi {{ campaign.tested_by }}.</p>
+  <p>{{ ui.icon("check-circle") }} Đã gửi thử lúc {{ campaign.tested_at | vn_datetime }} bởi {{ campaign.tested_by }}. Mở hộp thư để kiểm tra.</p>
   {% if test_stale %}{{ ui.alert("Nội dung đã thay đổi kể từ lần gửi thử — gửi thử lại trước khi gửi thật.", "warning") }}{% endif %}
   {% else %}
   <p class="muted">Cần gửi thử ít nhất một lần mới sang được bước 7 (gửi thật).</p>
@@ -328,7 +327,11 @@
 <section class="step current" id="step-7">
 <h2 id="launch">{{ ui.icon(ui.STEPS[6][1], "icon-lg") }} Bước 7: xác nhận gửi <a class="help" href="/guide#buoc-7" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 7">?</a></h2>
 <form method="post" action="/campaigns/{{ campaign.id }}/launch" class="card">
-  <p>Mail có tiêu đề “<strong>{{ p.mail.subject if p.mail else template.subject }}</strong>” sẽ gửi tới <strong>{{ p.total }} người</strong>.</p>
+  <div class="launch-summary">
+    <span class="big">{{ p.total }}<small>người nhận</small></span>
+    <div><p class="subject-line">{{ ui.icon("mail") }} <strong>{{ p.mail.subject if p.mail else template.subject }}</strong></p>
+    {% if course %}<p class="muted">{{ ui.icon("course") }} {{ course.course_fullname }}</p>{% endif %}</div>
+  </div>
   {{ ui.field("reply_to", "Email nhận phản hồi", campaign.reply_to or settings.mail_reply_to, type="email",
                hint="Người nhận bấm Trả lời sẽ gửi về địa chỉ này. Để trống thì người nhận không trả lời được.",
                attrs={"class": "w-md", "placeholder": "vd. tuyensinh@ptitai.org"}) }}
@@ -337,7 +340,7 @@
   <div class="field"><label for="confirm-count">Gõ <strong>{{ p.total }}</strong> (số người nhận) để xác nhận</label>
   <input id="confirm-count" name="confirm_count" inputmode="numeric" autocomplete="off" required size="8"></div>
   {% if settings.is_dev %}<p class="muted">Chế độ dev: chỉ {{ settings.dev_max_per_campaign }} mail đầu được gửi, tất cả về {{ settings.dev_mail_redirect }}; còn lại đánh dấu bỏ qua.</p>{% endif %}
-  <button type="submit" id="launch-button">Gửi ngay cho {{ p.total }} người</button>
+  <button type="submit" class="btn-lg" id="launch-button">Gửi ngay cho {{ p.total }} người</button>
 </form>
 <script>
   // Nút nói rõ việc sẽ xảy ra; giờ hẹn hiện lại theo kiểu Việt Nam (ô chọn giờ theo ngôn ngữ trình duyệt).

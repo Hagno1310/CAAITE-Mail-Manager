@@ -28,6 +28,11 @@ def test_suggest_maps_variables_whose_name_matches_a_column_or_course_field():
     }
 
 
+def test_suggest_matches_a_column_named_like_the_variable_label():
+    result = mapping.suggest(["ma_sv"], ["Email", "Mã sinh viên"], COURSE_FIELDS)
+    assert result["variables"]["ma_sv"] == {"source": "column", "value": "Mã sinh viên"}
+
+
 def test_suggest_prefers_column_over_course_field_with_same_name():
     result = mapping.suggest(["ngay_khai_giang"], COLUMNS, ["ngay_khai_giang"])
     assert result["variables"]["ngay_khai_giang"] == {"source": "column", "value": "Ngày khai giảng"}

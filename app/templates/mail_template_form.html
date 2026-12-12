@@ -22,9 +22,9 @@
   .layout-form input[type=text] { width: 100%; }
   .field-head { display: flex; justify-content: space-between; align-items: end; gap: var(--s-2); margin-bottom: var(--s-1); }
   .field-head label { margin: 0; }
-  .insert { min-height: 30px; font-size: 13px; padding: 0 6px; }
   .part { border-top: 1px solid var(--line); padding-top: var(--s-4); margin-top: var(--s-4); }
-  .part > h3 { margin-top: 0; }
+  .part > h3 { margin-top: 0; display: flex; align-items: center; gap: var(--s-2); }
+  .part > h3 .icon, .preview-col label .icon { color: var(--primary); }
 </style>
 {% endblock %}
 {% block content %}
@@ -39,16 +39,14 @@
 {% endif %}
 {% if tpl.archived_at %}{{ ui.alert("Mẫu này đã lưu trữ — không hiện trong danh sách chọn khi tạo đợt gửi.", "warning") }}{% endif %}
 <ul class="errors error" id="errors" role="alert">{% for e in check.errors %}<li>{{ e }}</li>{% endfor %}</ul>
-<ul class="warnings warning" id="warnings">{% for w in check.warnings %}<li>⚠ {{ w }}</li>{% endfor %}</ul>
+<ul class="warnings warning" id="warnings">{% for w in check.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
 
-{% macro insert_menu(target) %}
-<select class="insert" data-target="{{ target }}" aria-label="Chèn thông tin vào ô {{ target }}">
-  <option value="">Chèn thông tin</option>
+<div class="insert-bar" role="toolbar" aria-label="Chèn thông tin vào ô đang chọn">
+  <span class="muted">{{ ui.icon("braces") }} Chèn vào ô đang chọn:</span>
   {% for code in ["ho_ten", "course_fullname", "course_startdate", "course_enddate", "course_url"] %}
-  <option value="{{ '{{' ~ code ~ '}}' }}">{{ code | label }}</option>
+  <button type="button" class="chip" data-code="{{ '{{' ~ code ~ '}}' }}">{{ ui.icon("plus") }}{{ code | label }}</button>
   {% endfor %}
-</select>
-{% endmacro %}
+</div>
 
 <form method="post" action="{{ '/templates/%d' % tpl.id if tpl.id else '/templates' }}" enctype="multipart/form-data" id="template-form">
   <input type="hidden" name="kind" value="{{ 'layout' if is_layout else 'html' }}">
@@ -56,43 +54,43 @@
     <div class="{{ 'card layout-form' if is_layout }}">
       {{ ui.field("name", "Tên mẫu (chỉ mình bạn thấy)", tpl.name, attrs={"class": "w-md", "required": true}) }}
       <div class="field">
-        <div class="field-head"><label for="subject">Tiêu đề mail (người nhận thấy trong hộp thư)</label>{{ insert_menu("subject") }}</div>
+        <div class="field-head"><label for="subject">Tiêu đề mail (người nhận thấy trong hộp thư)</label></div>
         <input type="text" id="subject" name="subject" value="{{ tpl.subject }}" required class="full">
       </div>
 
       {% if is_layout %}
       {% set L = tpl.layout %}
-      <div class="part"><h3>Nội dung mail</h3>
+      <div class="part"><h3>{{ ui.icon("mail") }} Nội dung mail</h3>
         <div class="field">
-          <div class="field-head"><label for="layout_heading">Tiêu đề lớn trong mail</label>{{ insert_menu("layout_heading") }}</div>
+          <div class="field-head"><label for="layout_heading">Tiêu đề lớn trong mail</label></div>
           <input type="text" id="layout_heading" name="layout_heading" value="{{ L.heading }}" placeholder="Ví dụ: Khai giảng khoá Học máy cơ bản">
         </div>
         <div class="field">
           <label class="choice"><input type="checkbox" name="layout_greeting_on" value="1" {{ "checked" if L.greeting_on }}> Có lời chào riêng từng người</label>
-          <div class="field-head"><label for="layout_greeting">Lời chào</label>{{ insert_menu("layout_greeting") }}</div>
+          <div class="field-head"><label for="layout_greeting">Lời chào</label></div>
           <input type="text" id="layout_greeting" name="layout_greeting" value="{{ L.greeting }}">
           <span class="hint">“Họ tên” lấy từ cột họ tên trong file Excel. File không có cột họ tên thì tắt lời chào.</span>
         </div>
         <div class="field">
-          <div class="field-head"><label for="layout_intro">Đoạn giới thiệu</label>{{ insert_menu("layout_intro") }}</div>
+          <div class="field-head"><label for="layout_intro">Đoạn giới thiệu</label></div>
           <textarea id="layout_intro" name="layout_intro" rows="6" placeholder="Giới thiệu khoá học, lợi ích, ưu đãi… Để trống một dòng để sang đoạn mới.">{{ L.intro }}</textarea>
         </div>
       </div>
-      <div class="part"><h3>Thẻ khoá học <span class="muted">(tự lấy từ Moodle khi tạo đợt gửi)</span></h3>
+      <div class="part"><h3>{{ ui.icon("course") }} Thẻ khoá học <span class="muted">(tự lấy từ Moodle khi tạo đợt gửi)</span></h3>
         <label class="choice"><input type="checkbox" name="layout_show_image" value="1" {{ "checked" if L.show_image }}> Hiện ảnh khoá học</label>
         <label class="choice"><input type="checkbox" name="layout_show_summary" value="1" {{ "checked" if L.show_summary }}> Hiện mô tả khoá học</label>
       </div>
-      <div class="part"><h3>Nút bấm</h3>
+      <div class="part"><h3>{{ ui.icon("link") }} Nút bấm</h3>
         {{ ui.field("layout_button_text", "Chữ trên nút", L.button_text) }}
         <div class="field">
-          <div class="field-head"><label for="layout_button_url">Link khi bấm nút</label>{{ insert_menu("layout_button_url") }}</div>
+          <div class="field-head"><label for="layout_button_url">Link khi bấm nút</label></div>
           <input type="text" id="layout_button_url" name="layout_button_url" value="{{ L.button_url }}">
           <span class="hint">Mặc định là trang khoá học trên Moodle. Có thể dán link form đăng ký.</span>
         </div>
       </div>
-      <div class="part"><h3>Kết thư</h3>
+      <div class="part"><h3>{{ ui.icon("edit") }} Kết thư</h3>
         <div class="field">
-          <div class="field-head"><label for="layout_closing">Đoạn kết</label>{{ insert_menu("layout_closing") }}</div>
+          <div class="field-head"><label for="layout_closing">Đoạn kết</label></div>
           <textarea id="layout_closing" name="layout_closing" rows="3">{{ L.closing }}</textarea>
         </div>
         {{ ui.field("layout_signature", "Chữ ký", L.signature) }}
@@ -100,12 +98,12 @@
       </div>
       {% else %}
       {{ ui.field("file", "Tải file .html lên (thay toàn bộ nội dung bên dưới)", type="file", attrs={"accept": ".html,.htm,text/html"}) }}
-      <p class="vars muted" id="vars">Chỗ trống trong mail: {% for v in check.variables %}<code>{{ v }}</code>{% else %}(chưa có){% endfor %}</p>
+      <p class="vars muted" id="vars">Chỗ trống trong mail: {% for v in check.variables %}<code>{{ v }}</code> {% else %}(chưa có){% endfor %}</p>
       <div class="field"><label for="html">HTML</label><textarea id="html" name="html">{{ tpl.html }}</textarea></div>
       {% endif %}
-      <button type="submit">Lưu mẫu mail</button>
+      <button type="submit" class="btn-lg">{{ ui.icon("check") }} Lưu mẫu mail</button>
     </div>
-    <div class="field preview-col"><label for="preview">Xem trước (dữ liệu mẫu)</label><iframe class="preview" id="preview" sandbox title="Xem trước mail" srcdoc="{{ preview_html }}"></iframe></div>
+    <div class="field preview-col"><label for="preview">{{ ui.icon("eye") }} Xem trước (dữ liệu mẫu)</label><iframe class="preview" id="preview" sandbox title="Xem trước mail" srcdoc="{{ preview_html }}"></iframe></div>
   </div>
 </form>
 <script>
@@ -128,24 +126,26 @@
     const data = await r.json();
     document.getElementById("preview").srcdoc = data.html || "";
     list(document.getElementById("errors"), data.errors, "");
-    list(document.getElementById("warnings"), data.warnings, "⚠ ");
+    list(document.getElementById("warnings"), data.warnings, "");
     const vars = document.getElementById("vars");
-    if (vars) vars.replaceChildren("Chỗ trống trong mail: ", ...(data.variables.length ? data.variables.map(v => { const c = document.createElement("code"); c.textContent = v; return c; }) : ["(chưa có)"]));
+    if (vars) vars.replaceChildren("Chỗ trống trong mail: ", ...(data.variables.length ? data.variables.flatMap(v => { const c = document.createElement("code"); c.textContent = v; return [c, " "]; }) : ["(chưa có)"]));
   }
   const schedule = () => { clearTimeout(timer); timer = setTimeout(refresh, 400); };
   form.addEventListener("input", schedule);
-  // "Chèn thông tin ▾": chèn mã vào vị trí con trỏ của ô tương ứng.
-  document.querySelectorAll("select.insert").forEach((sel) => sel.addEventListener("change", () => {
-    const code = sel.value; sel.value = "";
-    if (!code) return;
-    const box = document.getElementById(sel.dataset.target);
-    const at = box.selectionStart ?? box.value.length;
-    box.value = box.value.slice(0, at) + code + box.value.slice(box.selectionEnd ?? at);
-    box.focus(); box.selectionStart = box.selectionEnd = at + code.length;
+  // Chèn mã vào vị trí con trỏ của ô vừa chọn (mặc định: tiêu đề mail).
+  let lastBox = document.getElementById("subject");
+  form.addEventListener("focusin", (e) => { if (e.target.matches("input[type=text], textarea") && e.target.id !== "name") lastBox = e.target; });
+  document.querySelectorAll(".insert-bar .chip").forEach((chip) => chip.addEventListener("click", () => {
+    const code = chip.dataset.code;
+    if (lastBox === "editor") { editor.replaceSelection(code); editor.focus(); return; }
+    const at = lastBox.selectionStart ?? lastBox.value.length;
+    lastBox.value = lastBox.value.slice(0, at) + code + lastBox.value.slice(lastBox.selectionEnd ?? at);
+    lastBox.focus(); lastBox.selectionStart = lastBox.selectionEnd = at + code.length;
     schedule();
   }));
   if (editor) {
     editor.on("change", () => { editor.save(); schedule(); });
+    editor.on("focus", () => { lastBox = "editor"; });
     // File được nạp vào khung sửa rồi bỏ khỏi form, để những gì sửa sau đó không bị file ghi đè khi lưu.
     const fileInput = document.getElementById("file");
     fileInput.addEventListener("change", async () => {

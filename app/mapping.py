@@ -43,8 +43,8 @@ def suggest(variables, columns: list[str], course_fields, saved: dict | None = N
             entry["value"] = by_column.get(key(entry.get("value") or ""))
         if _still_valid(entry, columns, course_fields):
             result[var] = entry
-        elif (col := by_column.get(key(var))) is not None:
-            result[var] = {"source": "column", "value": col}
+        elif (col := by_column.get(key(var)) or by_column.get(key(label(var)))) is not None:
+            result[var] = {"source": "column", "value": col}  # `ma_sv` khớp cột "ma_sv" hoặc cột "Mã sinh viên"
         elif (field := by_field.get(key(var))) is not None:
             result[var] = {"source": "course", "value": field}
     email = by_column.get(key(saved.get("email_column") or ""))

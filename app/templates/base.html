@@ -43,10 +43,10 @@
     document.addEventListener("submit", (e) => {
       const button = e.submitter;
       if (e.defaultPrevented || !button) return;
-      setTimeout(() => { button.disabled = true; button.dataset.label = button.textContent; button.textContent = "Đang xử lý…"; });
+      setTimeout(() => { button.disabled = true; button.dataset.label = button.innerHTML; button.textContent = "Đang xử lý…"; });
     });
     window.addEventListener("pageshow", () => document.querySelectorAll("button[data-label]").forEach((b) => {
-      b.disabled = false; b.textContent = b.dataset.label; delete b.dataset.label;
+      b.disabled = false; b.innerHTML = b.dataset.label; delete b.dataset.label;
     }));
   </script>
 </body>
