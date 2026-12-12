@@ -1,22 +1,105 @@
-{% extends "base.html" %}
-{% import "components.html" as ui %}
-{% block title %}Huỷ nhận mail · Trung tâm Đào tạo chuyên sâu AI{% endblock %}
-{% block content %}
-<div class="card narrow">
+{% import "components.html" as ui %}<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Huỷ đăng ký nhận mail · Trung tâm Đào tạo chuyên sâu AI – PTIT</title>
+  <link rel="icon" href="/static/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/site.css?v={{ css_version }}">
+</head>
+<body class="public">
+{% set base = "/unsubscribe/" ~ token %}
+{% set site = "https://courses.ptitai.org" %}
+{% macro explore() %}<a class="btn btn-lg public-explore" href="{{ site }}">Xem các khoá học của Trung tâm {{ ui.icon("arrow-right") }}</a>{% endmacro %}
+{% macro steps(n) -%}
+<ol class="public-steps" aria-label="Các bước">
+  {% for label in ["Xác nhận", "Góp ý", "Hoàn tất"] %}
+  <li class="{{ 'done' if loop.index < n }}"{% if loop.index == n %} aria-current="step"{% endif %}><span>{% if loop.index < n %}{{ ui.icon("check") }}{% else %}{{ loop.index }}{% endif %}</span>{{ label }}</li>
+  {% endfor %}
+</ol>
+{%- endmacro %}
+<main class="public-main" id="main">
+  <a class="public-brand" href="{{ site }}">
+    <img src="/static/logo.png" alt="" width="40" height="40">
+    <span><strong>Trung tâm Đào tạo chuyên sâu AI</strong><small>Học viện Công nghệ Bưu chính Viễn thông</small></span>
+  </a>
+  <p class="public-tag">{{ ui.icon("mail") }} Huỷ đăng ký nhận mail</p>
+
+  <section class="public-card">
   {% if state == "invalid" %}
-  <h1>Link không hợp lệ</h1>
-  <p>Link huỷ nhận mail không hợp lệ hoặc đã bị sửa. Hãy bấm lại đúng link “Huỷ nhận mail” ở cuối mail bạn nhận được.</p>
+    <img class="public-art" src="/static/illustrations/error.svg" alt="">
+    <h1>Link huỷ đăng ký không hợp lệ</h1>
+    <p>Link có thể đã bị cắt mất một đoạn khi sao chép. Hãy mở lại mail của Trung tâm và bấm đúng link <strong>Huỷ nhận mail</strong> ở cuối thư.</p>
+    {{ explore() }}
+
+  {% elif state == "confirm" %}
+    {{ steps(1) }}
+    <img class="public-art" src="/static/illustrations/unsubscribe.svg" alt="">
+    <h1>Bạn muốn ngừng nhận mail?</h1>
+    <p>Trung tâm sẽ không gửi thông báo khoá học, lịch khai giảng và ưu đãi tới địa chỉ này nữa.</p>
+    <p class="public-email">{{ ui.icon("mail") }} {{ email }}</p>
+    <form method="post" action="{{ base }}" class="public-actions">
+      <button type="submit" class="btn-lg">Huỷ nhận mail</button>
+      <a class="btn btn-secondary btn-lg" href="{{ base }}?keep=1">Tôi vẫn muốn nhận</a>
+    </form>
+
+  {% elif state == "kept" %}
+    <img class="public-art" src="/static/illustrations/thanks.svg" alt="">
+    <h1>Cảm ơn bạn đã ở lại!</h1>
+    <p>Bạn vẫn sẽ nhận thông báo khoá học mới từ Trung tâm. Hẹn gặp bạn ở lớp học.</p>
+    {{ explore() }}
+
   {% elif state == "done" %}
-  <h1>Đã huỷ nhận mail</h1>
-  {{ ui.alert("Từ nay %s sẽ không nhận mail giới thiệu khoá học từ Trung tâm nữa." % email, "notice") }}
-  {% if contact %}<p class="muted">Bấm nhầm? Gửi mail tới <a href="mailto:{{ contact }}">{{ contact }}</a> để được nhận lại.</p>{% endif %}
-  {% else %}
-  <h1>Huỷ nhận mail</h1>
-  <p>Bạn sẽ không nhận mail giới thiệu khoá học từ Trung tâm Đào tạo chuyên sâu AI – PTIT nữa.</p>
-  <p>Email: <strong>{{ email }}</strong></p>
-  <form method="post" action="/unsubscribe/{{ token }}">
-    <button type="submit" class="btn-danger">Xác nhận huỷ nhận mail</button>
-  </form>
+    {{ steps(2) }}
+    <div class="public-ok">{{ ui.icon("check-circle") }} Đã huỷ nhận mail cho <strong>{{ email }}</strong></div>
+    <h1>Bạn có thể cho Trung tâm biết lý do?</h1>
+    <p class="muted">Không bắt buộc — chỉ mất vài giây, giúp Trung tâm gửi mail ít mà đúng hơn.</p>
+    <form method="post" action="{{ base }}/feedback">
+      <fieldset class="public-reasons">
+        <legend class="sr-only">Lý do huỷ nhận mail</legend>
+        {% for key, label in reasons.items() %}
+        <label class="reason"><input type="checkbox" name="reason" value="{{ key }}"><span class="tick">{{ ui.icon("check") }}</span>{{ label }}</label>
+        {% endfor %}
+      </fieldset>
+      <label for="note">Góp ý thêm (không bắt buộc)</label>
+      <textarea id="note" name="note" rows="3" maxlength="500" class="full" placeholder="Ví dụ: chỉ muốn nhận mail về khoá Python"></textarea>
+      <div class="public-actions">
+        <button type="submit" class="btn-lg">Gửi góp ý</button>
+        <button type="submit" name="skip" value="1" class="btn-secondary btn-lg">Bỏ qua</button>
+      </div>
+    </form>
+    <form method="post" action="{{ base }}/resubscribe" class="public-undo">
+      <span class="muted">Bấm nhầm?</span> <button type="submit" class="link">Nhận lại mail</button>
+    </form>
+
+  {% elif state == "thanks" %}
+    {{ steps(3) }}
+    <img class="public-art" src="/static/illustrations/thanks.svg" alt="">
+    <h1>Cảm ơn bạn!</h1>
+    <p>Từ nay <strong>{{ email }}</strong> sẽ không nhận mail giới thiệu khoá học nữa. Chúc bạn học tập thật tốt.</p>
+    {{ explore() }}
+    <form method="post" action="{{ base }}/resubscribe" class="public-undo">
+      <span class="muted">Đổi ý?</span> <button type="submit" class="link">Nhận lại mail</button>
+    </form>
+
+  {% elif state == "resubscribed" %}
+    <img class="public-art" src="/static/illustrations/sent.svg" alt="">
+    <h1>Chào mừng bạn quay lại!</h1>
+    <p><strong>{{ email }}</strong> sẽ tiếp tục nhận thông báo khoá học mới từ Trung tâm.</p>
+    {{ explore() }}
+
+  {% elif state == "blocked" %}
+    <img class="public-art" src="/static/illustrations/error.svg" alt="">
+    <h1>Chưa nhận lại được</h1>
+    <p>Địa chỉ <strong>{{ email }}</strong> đang tạm dừng nhận mail vì lý do kỹ thuật.{% if contact %} Gửi mail tới <a href="mailto:{{ contact }}">{{ contact }}</a> để Trung tâm hỗ trợ.{% endif %}</p>
   {% endif %}
-</div>
-{% endblock %}
+  </section>
+
+  <p class="public-foot">{% if contact %}Cần hỗ trợ? <a href="mailto:{{ contact }}">{{ contact }}</a> · {% endif %}© <a href="{{ site }}">Trung tâm Đào tạo chuyên sâu AI – PTIT</a></p>
+</main>
+</body>
+</html>

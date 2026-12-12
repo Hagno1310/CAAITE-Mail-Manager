@@ -106,3 +106,63 @@ def test_tampered_token_is_400(anon, method):
     r = getattr(anon, method)(f"/unsubscribe/{good.split('.')[0]}.{bad}")
     assert r.status_code == 400 and "không hợp lệ" in r.text
     assert reasons(anon) == {}
+
+
+def details(client):
+    with client.app.state.engine.connect() as c:
+        return dict(c.execute(text("SELECT email, detail FROM suppressions")).all())
+
+
+def test_keep_link_changes_nothing_and_points_to_the_centre_site(anon):
+    r = anon.get(f"/unsubscribe/{token_for('an@stu.ptit.edu.vn')}?keep=1")
+    assert r.status_code == 200 and "Cảm ơn bạn đã ở lại" in r.text and "https://courses.ptitai.org" in r.text
+    assert reasons(anon) == {}
+
+
+def test_page_has_no_app_header(anon):
+    r = anon.get(f"/unsubscribe/{token_for('an@stu.ptit.edu.vn')}")
+    assert "site-header" not in r.text and "Huỷ đăng ký nhận mail" in r.text
+
+
+def test_feedback_is_saved_on_the_unsubscribe_row(anon):
+    t = token_for("an@stu.ptit.edu.vn")
+    anon.post(f"/unsubscribe/{t}")
+    r = anon.post(f"/unsubscribe/{t}/feedback", data={"reason": ["too_many", "bogus"], "note": "  <b>ít thôi</b> "})
+    assert r.status_code == 200 and "Cảm ơn bạn!" in r.text and "&lt;b&gt;" not in r.text
+    assert details(anon) == {"an@stu.ptit.edu.vn": "Nhận quá nhiều mail; <b>ít thôi</b>"}
+
+
+def test_skip_feedback_saves_nothing(anon):
+    t = token_for("an@stu.ptit.edu.vn")
+    anon.post(f"/unsubscribe/{t}")
+    anon.post(f"/unsubscribe/{t}/feedback", data={"reason": "too_many", "skip": "1"})
+    assert details(anon) == {"an@stu.ptit.edu.vn": None}
+
+
+def test_feedback_never_overwrites_a_bounce_note(anon):
+    with anon.app.state.engine.begin() as c:
+        c.execute(text("INSERT INTO suppressions (email, reason, detail) VALUES ('c@ptit.edu.vn', 'bounce', 'hard')"))
+    anon.post(f"/unsubscribe/{token_for('c@ptit.edu.vn')}/feedback", data={"reason": "other"})
+    assert details(anon) == {"c@ptit.edu.vn": "hard"}
+
+
+def test_resubscribe_undoes_own_unsubscribe(anon):
+    t = token_for("an@stu.ptit.edu.vn")
+    anon.post(f"/unsubscribe/{t}")
+    r = anon.post(f"/unsubscribe/{t}/resubscribe")
+    assert "Chào mừng bạn quay lại" in r.text and reasons(anon) == {}
+
+
+def test_resubscribe_cannot_lift_a_bounce_or_admin_block(anon):
+    with anon.app.state.engine.begin() as c:
+        c.execute(text("INSERT INTO suppressions (email, reason) VALUES ('c@ptit.edu.vn', 'manual')"))
+    r = anon.post(f"/unsubscribe/{token_for('c@ptit.edu.vn')}/resubscribe")
+    assert "Chưa nhận lại được" in r.text and reasons(anon) == {"c@ptit.edu.vn": "manual"}
+
+
+@pytest.mark.parametrize("path", ["feedback", "resubscribe"])
+def test_tampered_token_on_followups_is_400(anon, path):
+    good = token_for("an@stu.ptit.edu.vn")
+    bad = unsubscribe.make_token("x@ptit.edu.vn", "khac").split(".")[1]
+    r = anon.post(f"/unsubscribe/{good.split('.')[0]}.{bad}/{path}", data={"reason": "other"})
+    assert r.status_code == 400 and reasons(anon) == {}

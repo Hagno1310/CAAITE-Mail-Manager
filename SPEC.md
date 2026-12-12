@@ -263,9 +263,12 @@ Jinja2 bật `autoescape`: mọi giá trị text (từ Excel, giá trị cố đ
 ### Huỷ đăng ký (toàn cục)
 
 - `unsubscribe_url = {APP_BASE_URL}/unsubscribe/{token}`. Token là HMAC-SHA256(`SECRET_KEY`, email_lowercase) kèm email ở dạng base64url, không hết hạn.
-- `GET /unsubscribe/{token}`: hiện trang xác nhận "Bạn sẽ không nhận mail từ Trung tâm nữa" + nút xác nhận.
+- `GET /unsubscribe/{token}`: hiện trang xác nhận "Bạn muốn ngừng nhận mail?" + nút xác nhận (mở link không tự huỷ).
 - `POST /unsubscribe/{token}`: thêm email vào `suppressions` (reason=`unsubscribe`), hiện trang "Đã huỷ". Endpoint này cũng phục vụ one-click của Gmail (body `List-Unsubscribe=One-Click`).
-- Email trong suppressions không bao giờ được gửi lại, trừ khi admin gỡ tay.
+- Trang huỷ là trang public riêng (không header app, link về https://courses.ptitai.org), 3 bước: Xác nhận → Góp ý → Hoàn tất. Có nút "Tôi vẫn muốn nhận" (`?keep=1`, không đổi gì).
+- `POST /unsubscribe/{token}/feedback`: lý do huỷ (không bắt buộc, chọn nhiều + ghi chú ≤500 ký tự) lưu vào `suppressions.detail`, chỉ ghi vào dòng `reason=unsubscribe`.
+- `POST /unsubscribe/{token}/resubscribe` ("Bấm nhầm? Nhận lại mail"): chỉ gỡ dòng `reason=unsubscribe` của chính email trong token; bounce/complaint/admin chặn thì giữ nguyên và báo liên hệ Trung tâm.
+- Ngoài cách trên, email trong suppressions không bao giờ được gửi lại, trừ khi admin gỡ tay.
 
 ### Bounce/complaint qua SES → SNS
 

@@ -326,32 +326,51 @@
 {% if current == 7 %}
 <section class="step current" id="step-7">
 <h2 id="launch">{{ ui.icon(ui.STEPS[6][1], "icon-lg") }} Bước 7: xác nhận gửi <a class="help" href="/guide#buoc-7" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 7">?</a></h2>
-<form method="post" action="/campaigns/{{ campaign.id }}/launch" class="card">
-  <div class="launch-summary">
-    <span class="big">{{ p.total }}<small>người nhận</small></span>
-    <div><p class="subject-line">{{ ui.icon("mail") }} <strong>{{ p.mail.subject if p.mail else template.subject }}</strong></p>
-    {% if course %}<p class="muted">{{ ui.icon("course") }} {{ course.course_fullname }}</p>{% endif %}</div>
+<form method="post" action="/campaigns/{{ campaign.id }}/launch" class="launch">
+  <div class="card launch-summary">
+    <span class="launch-icon">{{ ui.icon("send", "icon-lg") }}</span>
+    <div>
+      <h3>Gửi tới {{ p.total }} người</h3>
+      <p class="muted">Tiêu đề (ví dụ người nhận đầu tiên): {{ p.mail.subject if p.mail else template.subject }}</p>
+    </div>
   </div>
-  {{ ui.field("reply_to", "Email nhận phản hồi", campaign.reply_to or settings.mail_reply_to, type="email",
-               hint="Người nhận bấm Trả lời sẽ gửi về địa chỉ này. Để trống thì người nhận không trả lời được.",
-               attrs={"class": "w-md", "placeholder": "vd. tuyensinh@ptitai.org"}) }}
-  {{ ui.field("send_at", "Hẹn giờ gửi (giờ Việt Nam)", type="datetime-local", hint="Để trống để gửi ngay. Ví dụ hẹn: 15/01/2027 08:00 (ô có thể hiện theo kiểu tháng/ngày của trình duyệt — xem dòng xác nhận bên dưới).") }}
-  <p class="muted" id="send-at-echo" aria-live="polite"></p>
-  <div class="field"><label for="confirm-count">Gõ <strong>{{ p.total }}</strong> (số người nhận) để xác nhận</label>
-  <input id="confirm-count" name="confirm_count" inputmode="numeric" autocomplete="off" required size="8"></div>
-  {% if settings.is_dev %}<p class="muted">Chế độ dev: chỉ {{ settings.dev_max_per_campaign }} mail đầu được gửi, tất cả về {{ settings.dev_mail_redirect }}; còn lại đánh dấu bỏ qua.</p>{% endif %}
-  <button type="submit" class="btn-lg" id="launch-button">Gửi ngay cho {{ p.total }} người</button>
+
+  <div class="card">
+    <h3>{{ ui.icon("edit") }} Tuỳ chọn</h3>
+    <div class="launch-grid">
+      {{ ui.field("reply_to", "Email nhận phản hồi", campaign.reply_to or settings.mail_reply_to, type="email",
+                   hint="Người nhận bấm Trả lời sẽ gửi về đây. Để trống: không trả lời được.",
+                   attrs={"class": "full", "placeholder": "vd. tuyensinh@ptitai.org"}) }}
+      {{ ui.field("send_at", "Hẹn giờ gửi (không bắt buộc)", type="datetime-local", hint="Để trống để gửi ngay. Giờ Việt Nam.", attrs={"class": "full"}) }}
+    </div>
+    <p class="launch-when" id="send-at-echo" aria-live="polite" hidden></p>
+  </div>
+
+  <div class="card launch-confirm">
+    <h3>{{ ui.icon("alert") }} Xác nhận</h3>
+    <p class="muted">Mail đã gửi thì không thu hồi được. Gõ số người nhận để chắc chắn.</p>
+    <div class="launch-row">
+      <div class="field"><label for="confirm-count">Gõ <strong>{{ p.total }}</strong> để xác nhận</label>
+      <input id="confirm-count" name="confirm_count" inputmode="numeric" autocomplete="off" required></div>
+      <button type="submit" class="btn-lg" id="launch-button">{{ ui.icon("send") }} <span id="launch-label">Gửi ngay cho {{ p.total }} người</span></button>
+    </div>
+    {% if settings.is_dev %}<p class="muted">Chế độ dev: chỉ {{ settings.dev_max_per_campaign }} mail đầu được gửi, tất cả về {{ settings.dev_mail_redirect }}; còn lại đánh dấu bỏ qua.</p>{% endif %}
+  </div>
 </form>
 <script>
   // Nút nói rõ việc sẽ xảy ra; giờ hẹn hiện lại theo kiểu Việt Nam (ô chọn giờ theo ngôn ngữ trình duyệt).
-  const sendAt = document.getElementById("send-at"), launchBtn = document.getElementById("launch-button");
-  const echo = document.getElementById("send-at-echo");
+  // Nút gửi chỉ sáng khi gõ đúng số người nhận (máy chủ vẫn kiểm tra lại).
+  const sendAt = document.getElementById("send-at"), label = document.getElementById("launch-label");
+  const echo = document.getElementById("send-at-echo"), count = document.getElementById("confirm-count");
+  const launchBtn = document.getElementById("launch-button"), total = "{{ p.total }}";
+  const sync = () => { launchBtn.disabled = count.value.trim() !== total; };
+  count.addEventListener("input", sync); sync();
   sendAt.addEventListener("input", () => {
-    if (!sendAt.value) { launchBtn.textContent = "Gửi ngay cho {{ p.total }} người"; echo.textContent = ""; return; }
+    if (!sendAt.value) { label.textContent = `Gửi ngay cho ${total} người`; echo.hidden = true; return; }
     const [d, t] = sendAt.value.split("T"), [y, m, dd] = d.split("-");
     const when = `${t} ngày ${dd}/${m}/${y}`;
-    launchBtn.textContent = `Hẹn gửi lúc ${when}`;
-    echo.textContent = `Sẽ tự gửi lúc ${when} (giờ Việt Nam).`;
+    label.textContent = `Hẹn gửi lúc ${when}`;
+    echo.textContent = `Sẽ tự gửi lúc ${when} (giờ Việt Nam).`; echo.hidden = false;
   });
 </script>
 {{ wizard_nav() }}

@@ -7,7 +7,7 @@
   <a class="btn" href="/campaigns/new">{{ ui.icon("plus") }} Tạo đợt gửi</a>
 </div>
 <div class="tabs">
-  {% if tab == "drafts" %}<a href="/campaigns">{{ ui.icon("send") }} Đã gửi / đang gửi</a><strong>{{ ui.icon("edit") }} Nháp ({{ drafts | length }})</strong>
+  {% if tab == "drafts" %}<a href="/campaigns?tab=sent">{{ ui.icon("send") }} Đã gửi / đang gửi</a><strong>{{ ui.icon("edit") }} Nháp ({{ drafts | length }})</strong>
   {% else %}<strong>{{ ui.icon("send") }} Đã gửi / đang gửi</strong><a href="/campaigns?tab=drafts">{{ ui.icon("edit") }} Nháp ({{ drafts | length }})</a>{% endif %}
 </div>
 
@@ -22,7 +22,7 @@
     <span class="muted">{{ ui.icon("course") }} {{ d.course_snapshot.fields.course_fullname if d.course_snapshot else "Chưa chọn khoá học" }}</span>
     <span class="muted">{{ ui.icon(ui.STEPS[n - 1][1]) }} Bước {{ n }}: {{ ui.STEPS[n - 1][0] }}</span>
     {{ ui.step_segments(n - 1) }}
-    <span class="tile-foot muted">{{ d.created_by or "" }} · {{ d.created_at | vn_datetime }}</span>
+    <span class="tile-foot"><span class="muted">{{ d.created_by or "" }} · {{ d.created_at | vn_datetime }}</span><span class="tile-cta">Làm tiếp {{ ui.icon("arrow-right") }}</span></span>
   </div>
   {% endfor %}
 </div>
@@ -54,7 +54,7 @@
 </div>
 {% else %}
 {% call ui.empty("empty-campaigns", "Chưa gửi đợt nào", ("Có %d đợt đang soạn ở tab Nháp." % drafts | length) if drafts else "") %}
-<a class="btn" href="/campaigns/new">{{ ui.icon("plus") }} Tạo đợt gửi</a>{% if drafts %} <a class="btn btn-secondary" href="/campaigns?tab=drafts">Xem nháp</a>{% endif %}
+{% if drafts %}<a class="btn btn-secondary" href="/campaigns?tab=drafts">{{ ui.icon("edit") }} Xem nháp</a>{% else %}<a class="btn" href="/campaigns/new">{{ ui.icon("plus") }} Tạo đợt gửi</a>{% endif %}
 {% endcall %}
 {% endif %}
 {% endif %}

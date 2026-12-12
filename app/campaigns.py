@@ -397,12 +397,15 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         return templates.TemplateResponse(request, "campaign_draft.html", context, status_code=status)
 
     @router.get("")
-    def index(request: Request, tab: str = "sent"):
-        """Tab "Đã gửi" (mặc định): đợt đã bấm gửi; tab "Nháp": đợt đang soạn."""
+    def index(request: Request, tab: str | None = None):
+        """Tab "Đã gửi" (mặc định): đợt đã bấm gửi; tab "Nháp": đợt đang soạn.
+        Chưa gửi đợt nào mà có nháp thì mở thẳng tab Nháp."""
         engine = request.app.state.engine
         drafts = list_drafts(engine)
-        context = {"tab": "drafts" if tab == "drafts" else "sent", "drafts": drafts,
-                   "launched": list_launched(engine) if tab != "drafts" else []}
+        launched = list_launched(engine) if tab != "drafts" else []
+        if tab is None and not launched and drafts:
+            tab = "drafts"
+        context = {"tab": "drafts" if tab == "drafts" else "sent", "drafts": drafts, "launched": launched}
         return templates.TemplateResponse(request, "campaign_list.html", context)
 
     def step1_page(request: Request, error: str | None = None, status: int = 200):
