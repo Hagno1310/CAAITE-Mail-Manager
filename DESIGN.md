@@ -39,18 +39,20 @@ Banner DEV giữ nền `--danger`, chữ trắng, luôn ở trên cùng.
 
 ## 3. Chữ
 
-- **Work Sans** (400, 500, 600): toàn bộ giao diện — như courses.ptitai.org.
-- **Urbanist** (600, 700): chỉ tiêu đề `h1`, `h2` và tên ứng dụng.
+- **Be Vietnam Pro** (400, 500, 600, 700): một họ font cho toàn bộ giao diện, kể cả tiêu đề. Font thiết kế cho tiếng Việt, dấu (ử, ớ, ị…) cùng nét với chữ. Không dùng font không có subset `vietnamese`: dấu sẽ lấy từ font khác và trông lệch (lý do bỏ Urbanist, 2026-12-12).
 - `ui-monospace` cho biến `{{ten_bien}}`, mã, email trong bảng dài.
 
 | Vai trò | Cỡ / dòng | Đậm |
 |---|---|---|
-| `h1` | 28px / 1.2, letter-spacing −0.01em | Urbanist 700 |
-| `h2` (tên bước) | 20px / 1.3 | Urbanist 600 |
-| `h3` | 16px / 1.4 | Work Sans 600 |
-| Nội dung | 15px / 1.55 | 400 |
-| Bảng, nhãn, nút | 14px / 1.45 | 400 / 500 |
-| Ghi chú | 13px / 1.5 | 400, màu `--muted` |
+| `h1` | 26px / 1.3, letter-spacing −0.02em | 700 |
+| `h2` (tên bước) | 19px / 1.4, letter-spacing −0.01em | 600 |
+| `h3` | 15px / 1.5 | 600 |
+| Nội dung | 15px / 1.6 | 400 |
+| Bảng, nhãn, nút, thanh bước | 14px / 1.45 | 400 / 500 |
+| Đoạn giải thích (`p.muted`) | 14px / 1.6, rộng tối đa 72ch, màu `--muted` | 400 |
+| Ghi chú ngắn (`span.muted`) | 13px | 400, màu `--muted` |
+
+Nút và nhãn trạng thái không xuống dòng. `site.css` được gắn `?v=` theo thời điểm sửa file, nên trình duyệt tải lại CSS sau khi cập nhật.
 
 Không đậm quá 700. Không viết hoa toàn bộ, trừ nhãn trạng thái 12px.
 
@@ -60,7 +62,8 @@ Thang (`--s-*`): 4 · 8 · 12 · 16 · 24 · 32 · 48.
 
 - Nội dung rộng tối đa 72rem, lề trang 24px (16px khi < 640px).
 - Giữa các bước wizard: 32px. Trong thẻ: padding 16px (20px trên màn rộng). Giữa ô trong form: 12px.
-- Header cao 60px như courses.ptitai.org: logo 32px + "MailTools", menu bên phải.
+- Header cao 60px như courses.ptitai.org: logo 32px + "MailTools", menu bên phải. Dưới 640px: hàng 1 logo + Đăng xuất, hàng 2 menu cuộn ngang; email người dùng ẩn.
+- Bảng dưới 640px giữ độ rộng tự nhiên (ô tối đa 20rem) và cuộn ngang trong khung, không bóp chữ.
 
 ## 5. Thành phần
 

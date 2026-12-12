@@ -7,8 +7,8 @@
   <link rel="icon" href="/static/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@600;700&family=Work+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="/static/site.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/site.css?v={{ css_version }}">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -27,7 +27,7 @@
         <a href="/templates"{% if path.startswith("/templates") %} aria-current="page"{% endif %}>Mẫu mail</a>
         <a href="/suppressions"{% if path.startswith("/suppressions") %} aria-current="page"{% endif %}>Không nhận mail</a>
       </nav>
-      <form class="site-user" method="post" action="/logout">{{ user }} <button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
+      <form class="site-user" method="post" action="/logout"><span class="user-email">{{ user }}</span> <button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
       {% endif %}
     </div>
   </header>

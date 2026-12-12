@@ -52,6 +52,8 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")  # CSS, logo
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
     templates.env.globals["settings"] = settings
+    # Đổi CSS là đổi số này → trình duyệt tải lại, không giữ giao diện cũ sau khi cập nhật.
+    templates.env.globals["css_version"] = int((Path(__file__).parent / "static" / "site.css").stat().st_mtime)
     templates.env.filters["vn_datetime"] = render.format_datetime
     templates.env.filters["label"] = mapping.label
     templates.env.filters["sample_subject"] = mail_templates.sample_subject  # tên dễ hiểu cho biến / trường khoá học
