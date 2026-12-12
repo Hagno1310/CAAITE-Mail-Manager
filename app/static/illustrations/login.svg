@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" fill="none" stroke="#0b2f73" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Đăng nhập">
+<path d="M34 100c-8-34 20-64 60-70 28-4 42 8 66 3 32-6 54 16 50 46-4 32-36 50-80 52-52 2-88-6-96-31z" fill="#e8eefa" stroke="none"/>
+<rect x="58" y="50" width="104" height="72" rx="8" fill="#fff"/>
+<path d="m60 54 50 38 50-38"/>
+<path d="M60 118 96 86M160 118 124 86" stroke="#c9d7f2"/>
+<rect x="148" y="86" width="44" height="38" rx="7" fill="#0f47ad" stroke="#0f47ad"/>
+<path d="M156 86v-8a14 14 0 0 1 28 0v8"/>
+<circle cx="170" cy="103" r="4" fill="#fff" stroke="#fff"/>
+<path d="M170 106v7" stroke="#fff"/>
+<path d="M52 31v10M47 36h10" stroke="#0f47ad" stroke-width="1.75"/><circle cx="200" cy="52" r="2.2" fill="#0f47ad" stroke="none"/><circle cx="44" cy="128" r="1.8" fill="#0f47ad" stroke="none"/>
+</svg>

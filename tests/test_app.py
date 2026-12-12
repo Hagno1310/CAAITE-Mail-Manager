@@ -48,3 +48,11 @@ def test_dev_startup_logs_no_prod_warning(settings_for, caplog):
         with TestClient(create_app(settings_for("dev"))):
             pass
     assert not any("PROD" in r.message for r in caplog.records)
+
+
+def test_browser_gets_friendly_404_page_but_api_keeps_json(signed_in_client):
+    c = signed_in_client
+    r = c.get("/campaigns/999999", headers={"accept": "text/html"})
+    assert r.status_code == 404 and "Không tìm thấy trang" in r.text and "error.svg" in r.text
+    r = c.get("/campaigns/999999", headers={"accept": "application/json"})
+    assert r.status_code == 404 and r.headers["content-type"].startswith("application/json")

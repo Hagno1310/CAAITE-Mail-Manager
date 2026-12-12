@@ -1,71 +1,61 @@
 {% extends "base.html" %}
 {% import "components.html" as ui %}
 {% block title %}Đợt gửi · MailTools{% endblock %}
-{% block head %}
-<style>
-  .progress { display: flex; align-items: center; gap: var(--s-2); min-width: 9rem; }
-  .bar { flex: 1; height: 8px; background: var(--canvas); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-  .bar > span { display: block; height: 100%; background: var(--primary); }
-  .progress small { font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
-</style>
-{% endblock %}
 {% block content %}
-<h1>Đợt gửi</h1>
+<div class="page-head">
+  <h1>Đợt gửi</h1>
+  <a class="btn" href="/campaigns/new">{{ ui.icon("plus") }} Tạo đợt gửi</a>
+</div>
 <div class="tabs">
-  {% if tab == "drafts" %}<a href="/campaigns">Đã gửi / đang gửi</a><strong>Nháp ({{ drafts | length }})</strong>
-  {% else %}<strong>Đã gửi / đang gửi</strong><a href="/campaigns?tab=drafts">Nháp ({{ drafts | length }})</a>{% endif %}
-  <a class="btn push" href="/campaigns/new">+ Tạo đợt gửi</a>
+  {% if tab == "drafts" %}<a href="/campaigns">{{ ui.icon("send") }} Đã gửi / đang gửi</a><strong>{{ ui.icon("edit") }} Nháp ({{ drafts | length }})</strong>
+  {% else %}<strong>{{ ui.icon("send") }} Đã gửi / đang gửi</strong><a href="/campaigns?tab=drafts">{{ ui.icon("edit") }} Nháp ({{ drafts | length }})</a>{% endif %}
 </div>
 
 {% if tab == "drafts" %}
 {% if drafts %}
-<div class="table-wrap">
-<table class="list">
-  <thead><tr><th>Tên</th><th>Đang ở bước</th><th>Mẫu mail</th><th>Khoá học</th><th>Người tạo</th><th>Tạo lúc</th><th></th></tr></thead>
-  <tbody>
-  {% for d in drafts %}
-    <tr>
-      <td><a href="/campaigns/{{ d.id }}">{{ d.name }}</a></td>
-      <td>{% if d.test_hash %}7/7 – Đã gửi thử, chờ xác nhận gửi{% elif d.wizard_step >= 5 %}5–6/7 – Kiểm tra / xem trước{% else %}{{ d.wizard_step }}/7 – {{ ["", "Mẫu mail", "Khoá học", "Người nhận", "Ghép thông tin"][d.wizard_step] }}{% endif %}</td>
-      <td>{{ d.template_name or "" }}</td>
-      <td>{{ d.course_snapshot.fields.course_fullname if d.course_snapshot else "(chưa chọn)" }}</td>
-      <td>{{ d.created_by or "" }}</td>
-      <td>{{ d.created_at | vn_datetime }}</td>
-      <td>{{ ui.action("/campaigns/%d/delete" % d.id, "Xoá", "danger", confirm="Xoá hẳn nháp này?", small=True) }}</td>
-    </tr>
+<div class="tiles">
+  {% for d in drafts %}{% set n = ui.draft_step(d) | int %}
+  <div class="card tile">
+    <span class="tile-top"><a class="stretched" href="/campaigns/{{ d.id }}"><strong>{{ d.name }}</strong></a>
+      {{ ui.action("/campaigns/%d/delete" % d.id, ui.icon("trash"), "danger", confirm="Xoá hẳn nháp này?", small=True, label="Xoá nháp " ~ d.name) }}</span>
+    <span class="muted">{{ ui.icon("template") }} {{ d.template_name or "—" }}</span>
+    <span class="muted">{{ ui.icon("course") }} {{ d.course_snapshot.fields.course_fullname if d.course_snapshot else "Chưa chọn khoá học" }}</span>
+    <span class="muted">{{ ui.icon(ui.STEPS[n - 1][1]) }} Bước {{ n }}: {{ ui.STEPS[n - 1][0] }}</span>
+    {{ ui.step_segments(n - 1) }}
+    <span class="tile-foot muted">{{ d.created_by or "" }} · {{ d.created_at | vn_datetime }}</span>
+  </div>
   {% endfor %}
-  </tbody>
-</table>
 </div>
 {% else %}
-<div class="card"><p>Chưa có đợt gửi nháp nào.</p><a class="btn" href="/campaigns/new">Tạo đợt gửi</a></div>
+{% call ui.empty("empty-templates", "Không có đợt nào đang soạn") %}<a class="btn" href="/campaigns/new">{{ ui.icon("plus") }} Tạo đợt gửi</a>{% endcall %}
 {% endif %}
 
 {% else %}
 {% if launched %}
 <div class="table-wrap">
 <table class="list">
-  <thead><tr><th>Tên</th><th>Khoá học</th><th>Người gửi</th><th>Thời điểm</th><th>Trạng thái</th><th>Tiến độ</th><th class="num">Địa chỉ hỏng</th><th class="num">Lỗi</th></tr></thead>
+  <thead><tr><th>Tên</th><th>Khoá học</th><th>Người gửi</th><th>Thời điểm</th><th>Trạng thái</th>
+    <th title="Máy chủ gửi mail đã nhận và chuyển đi">Đã gửi {{ ui.icon("info") }}</th><th class="num">Địa chỉ hỏng</th><th class="num">Lỗi</th></tr></thead>
   <tbody>
   {% for c in launched %}
-    {% set pct = (100 * c.delivered / c.total) | round | int if c.total else 0 %}
     <tr>
-      <td><a href="/campaigns/{{ c.id }}">{{ c.name }}</a>{% if c.env == "dev" %} <span class="muted">(dev)</span>{% endif %}</td>
+      <td><a href="/campaigns/{{ c.id }}">{{ c.name }}</a>{% if c.env == "dev" %} <span class="badge">dev</span>{% endif %}</td>
       <td>{{ c.course_snapshot.fields.course_fullname if c.course_snapshot else "" }}</td>
       <td>{{ c.sent_by or c.created_by or "" }}</td>
-      <td>{{ (c.started_at or c.scheduled_at) | vn_datetime }}</td>
-      <td>{% if c.status == "scheduled" and not c.started_at and c.scheduled_at %}<span class="badge badge-scheduled">Hẹn {{ c.scheduled_at | vn_datetime }}</span>{% else %}{{ ui.badge(c.status) }}{% endif %}</td>
-      <td><div class="progress"><div class="bar" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Đã gửi {{ c.delivered }}/{{ c.total }}"><span style="width:{{ pct }}%"></span></div><small>{{ c.delivered }}/{{ c.total }}</small></div></td>
-      <td class="num">{{ c.bounced }}</td>
-      <td class="num">{{ c.failed }}</td>
+      <td class="nowrap">{{ (c.started_at or c.scheduled_at) | vn_datetime }}</td>
+      <td>{% if c.status == "scheduled" and not c.started_at and c.scheduled_at %}<span class="badge badge-scheduled">{{ ui.icon("clock") }} Hẹn {{ c.scheduled_at | vn_datetime }}</span>{% else %}{{ ui.badge(c.status) }}{% endif %}</td>
+      <td>{{ ui.progress(c.delivered, c.total) }}</td>
+      <td class="num">{{ c.bounced or "" }}</td>
+      <td class="num">{{ c.failed or "" }}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
-<p class="muted">“Đã gửi” = máy chủ gửi mail đã nhận và chuyển đi; mail tới địa chỉ không tồn tại sẽ chuyển sang “Địa chỉ hỏng” sau đó.</p>
 {% else %}
-<div class="card"><p>Chưa gửi đợt nào.{% if drafts %} Có {{ drafts | length }} đợt đang soạn ở tab <a href="/campaigns?tab=drafts">Nháp</a>.{% endif %}</p><a class="btn" href="/campaigns/new">Tạo đợt gửi</a></div>
+{% call ui.empty("empty-campaigns", "Chưa gửi đợt nào", ("Có %d đợt đang soạn ở tab Nháp." % drafts | length) if drafts else "") %}
+<a class="btn" href="/campaigns/new">{{ ui.icon("plus") }} Tạo đợt gửi</a>{% if drafts %} <a class="btn btn-secondary" href="/campaigns?tab=drafts">Xem nháp</a>{% endif %}
+{% endcall %}
 {% endif %}
 {% endif %}
 {% endblock %}

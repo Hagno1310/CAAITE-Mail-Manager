@@ -26,7 +26,7 @@ def test_each_screen_shows_exactly_one_step_and_opens_at_the_furthest(client):
     client.post(f"/campaigns/{cid}/course", data={"course_id": 7})
     page = client.get(f"/campaigns/{cid}").text
     assert shown_steps(page) == [3]
-    assert "Khoá học máy cơ bản" in page and f'href="/campaigns/{cid}?step=2">Sửa' in page  # tóm tắt bước đã xong
+    assert "Khoá học máy cơ bản" in page and f'href="/campaigns/{cid}?step=2" aria-label="Sửa khoá học">Sửa' in page  # tóm tắt bước đã xong
     assert shown_steps(client.get(f"/campaigns/{cid}?step=2").text) == [2]  # quay lại
 
 

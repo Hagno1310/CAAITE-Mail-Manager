@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" fill="none" stroke="#0b2f73" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Tải lên file Excel">
+<path d="M34 100c-8-34 20-64 60-70 28-4 42 8 66 3 32-6 54 16 50 46-4 32-36 50-80 52-52 2-88-6-96-31z" fill="#e8eefa" stroke="none"/>
+<rect x="66" y="34" width="76" height="92" rx="7" fill="#fff"/>
+<path d="M66 56h76M66 76h76M66 96h76M92 34v92M117 34v92" stroke="#c9d7f2"/>
+<rect x="66" y="34" width="76" height="92" rx="7"/>
+<path d="M66 41a7 7 0 0 1 7-7h62a7 7 0 0 1 7 7v15H66Z" fill="#2e7d32" stroke="#2e7d32"/>
+<path d="m74 41 8 9m0-9-8 9" stroke="#fff"/>
+<path d="M150 104v16a6 6 0 0 0 6 6h28a6 6 0 0 0 6-6v-16" fill="none"/>
+<path d="M170 116V72m-14 14 14-14 14 14" stroke="#0f47ad" stroke-width="2.25"/>
+<path d="M194 39v10M189 44h10" stroke="#0f47ad" stroke-width="1.75"/><circle cx="52" cy="60" r="2.2" fill="#0f47ad" stroke="none"/><circle cx="206" cy="100" r="1.8" fill="#0f47ad" stroke="none"/>
+</svg>

@@ -114,3 +114,15 @@ def test_file_uploaded_before_course_is_chosen_still_lets_user_continue(client):
     client.post(f"/campaigns/{cid}/course", data={"course_id": 7})
     page = client.get(f"/campaigns/{cid}?step=3").text
     assert "Tiếp tục →" in page
+
+
+def test_sample_file_downloads_and_uploads_cleanly(client, cid):
+    """Nút "Tải file mẫu": file Excel đọc được ngay bằng chính bộ đọc của bước 3."""
+    from app.recipients import read_recipient_file
+
+    r = client.get("/campaigns/sample.xlsx")
+    assert r.status_code == 200 and "spreadsheetml" in r.headers["content-type"]
+    assert "attachment" in r.headers["content-disposition"]
+    parsed = read_recipient_file("mau.xlsx", r.content)
+    assert parsed.columns[:2] == ["Email", "Họ và tên"] and len(parsed.rows) == 2
+    assert 'href="/campaigns/sample.xlsx"' in summary(client, cid)

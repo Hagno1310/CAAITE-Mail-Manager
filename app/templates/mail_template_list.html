@@ -2,11 +2,13 @@
 {% import "components.html" as ui %}
 {% block title %}Mẫu mail · MailTools{% endblock %}
 {% block content %}
-<h1>Mẫu mail</h1>
+<div class="page-head">
+  <h1>Mẫu mail</h1>
+  <a class="btn" href="/templates/new">{{ ui.icon("plus") }} Tạo mẫu mail</a>
+</div>
 <div class="tabs">
-  {% if archived %}<a href="/templates">Đang dùng</a><strong>Đã lưu trữ</strong>
-  {% else %}<strong>Đang dùng</strong><a href="/templates?archived=1">Đã lưu trữ</a>{% endif %}
-  <a class="btn push" href="/templates/new">+ Tạo mẫu mail</a>
+  {% if archived %}<a href="/templates">{{ ui.icon("template") }} Đang dùng</a><strong>{{ ui.icon("archive") }} Đã lưu trữ</strong>
+  {% else %}<strong>{{ ui.icon("template") }} Đang dùng</strong><a href="/templates?archived=1">{{ ui.icon("archive") }} Đã lưu trữ</a>{% endif %}
 </div>
 {% if rows %}
 <div class="table-wrap">
@@ -19,14 +21,17 @@
       <td>{{ r.subject | sample_subject }}</td>
       <td><span class="badge{{ ' badge-scheduled' if r.layout is not none }}">{{ "Bố cục chuẩn" if r.layout is not none else "HTML tự viết" }}</span></td>
       <td>{{ r.created_by or "" }}</td>
-      <td>{{ r.updated_at | vn_datetime }}</td>
-      <td>{{ ui.action("/templates/%d/%s" % (r.id, "restore" if archived else "archive"), "Khôi phục" if archived else "Lưu trữ", small=True) }}</td>
+      <td class="nowrap">{{ r.updated_at | vn_datetime }}</td>
+      <td class="nowrap"><a class="btn btn-secondary btn-sm" href="/templates/{{ r.id }}">{{ ui.icon("edit") }} Sửa</a>
+        {{ ui.action("/templates/%d/%s" % (r.id, "restore" if archived else "archive"), ui.icon("refresh" if archived else "archive") ~ (" Khôi phục" if archived else " Lưu trữ"), small=True) }}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
+{% elif archived %}
+{% call ui.empty("empty-templates", "Chưa lưu trữ mẫu nào", "Mẫu không dùng nữa thì bấm Lưu trữ để gọn danh sách.") %}{% endcall %}
 {% else %}
-<div class="card"><p>{{ "Chưa có mẫu mail nào được lưu trữ." if archived else "Chưa có mẫu mail nào." }}</p></div>
+{% call ui.empty("empty-templates", "Chưa có mẫu mail", "Làm một lần, dùng lại cho nhiều đợt gửi.") %}<a class="btn" href="/templates/new">{{ ui.icon("plus") }} Tạo mẫu mail</a>{% endcall %}
 {% endif %}
 {% endblock %}

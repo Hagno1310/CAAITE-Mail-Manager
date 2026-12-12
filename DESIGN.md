@@ -1,14 +1,16 @@
 # DESIGN.md — MailTools
 
-Công cụ nội bộ, nhiều form và bảng: giao diện **yên tĩnh, gọn, đọc nhanh**. Thương hiệu lấy từ trang khoá học của Trung tâm (courses.ptitai.org); cấu trúc (thang khoảng cách, bo góc, viền thay bóng) học theo các design system admin trên styles.refero.design (Vercel, Brex).
+Công cụ nội bộ, nhiều form và bảng: giao diện **yên tĩnh, gọn, nhìn là biết làm gì**. Thương hiệu lấy từ trang khoá học của Trung tâm (courses.ptitai.org). Khung lấy theo **IBM Carbon** (awesome-design-md: form, bảng, màu trạng thái, lưới 4px, viền mảnh), nhưng giữ xanh PTIT và bo góc mềm kiểu Loom; thêm icon, hình minh hoạ và chuyển động (chốt với chủ dự án 12/12/2026).
 
-Mọi giá trị dưới đây là token trong `app/static/site.css` (`:root`). Component là macro Jinja trong `app/templates/components.html` (`{% import "components.html" as ui %}`): `ui.alert`, `ui.action`, `ui.badge`, `ui.field`, `ui.back`. Trang mới **chỉ dùng macro, token và class có sẵn** — không viết `style=""` hay màu riêng; cần cái mới thì thêm vào `site.css` / `components.html` và ghi vào đây.
+Ít chữ: mỗi màn một câu giải thích ngắn là đủ; ý phụ đưa vào icon, nhãn, tooltip (`title`), hoặc trang Hướng dẫn.
+
+Mọi giá trị dưới đây là token trong `app/static/site.css` (`:root`). Component là macro Jinja trong `app/templates/components.html` (`{% import "components.html" as ui %}`): `ui.alert`, `ui.action`, `ui.badge`, `ui.field`, `ui.back`, `ui.icon`, `ui.empty`, `ui.kpi`, `ui.progress`, `ui.step_segments`, `ui.STEPS`. Trang mới **chỉ dùng macro, token và class có sẵn** — không viết `style=""` hay màu riêng; cần cái mới thì thêm vào `site.css` / `components.html` và ghi vào đây.
 
 ## 1. Nguyên tắc
 
 1. **Một màu nhấn**: xanh PTIT `--primary`. Gradient tím–ngọc chỉ có trong logo.
-2. **Viền mảnh, không đổ bóng**: phân lớp bằng nền (`--canvas` / `--surface`) và viền 1px `--line`. Bóng chỉ cho hộp thoại nổi.
-3. **Một bo góc cho mỗi nhóm**: nút, ô nhập, thẻ đều `--radius` (8px); nhãn trạng thái tròn hẳn.
+2. **Viền mảnh, không đổ bóng**: phân lớp bằng nền (`--canvas` / `--surface`) và viền 1px `--line`. Bóng chỉ cho thứ nổi (thông báo nổi `--shadow-pop`) và thẻ bấm được khi hover.
+3. **Bo góc mềm, hai cỡ**: nút, ô nhập `--radius` (10px); thẻ, bảng, ô số liệu `--radius-lg` (14px); nhãn trạng thái, thẻ nhỏ tròn hẳn.
 4. **Lưới 4px**: mọi khoảng cách lấy từ thang ở mục 4.
 5. **Căn trái**: không căn giữa đoạn văn, tiêu đề, bảng.
 6. **Màu có nghĩa**: đỏ = lỗi/chặn, vàng = cảnh báo, xanh lá = thành công. Không dùng màu để trang trí.
@@ -97,3 +99,26 @@ Thang (`--s-*`): 4 · 8 · 12 · 16 · 24 · 32 · 48.
 ## 7. Logo
 
 `app/static/logo.png` — logo rút gọn của Trung tâm (từ courses.ptitai.org). Header: cao 32px, `alt="CAAITE"`. Không đổi màu, không kéo giãn, không đặt trên nền màu.
+
+## 8. Icon
+
+`app/static/icons.svg`: bộ icon tự vẽ trên lưới 24px theo phong cách Lucide, nét 1.75 `currentColor`. Dùng `{{ ui.icon("send") }}` (thêm `"icon-lg"` cho 22px). Icon luôn đi kèm chữ, hoặc nút chỉ có icon thì phải có `aria-label`/`title`. Icon của 7 bước nằm trong `ui.STEPS`: Mẫu mail `template`, Khoá học `course`, Người nhận `sheet`, Ghép thông tin `braces`, Kiểm tra `list-check`, Xem trước `eye`, Xác nhận `send`. Thiếu icon thì vẽ thêm vào sprite, không lấy từ CDN.
+
+## 9. Hình minh hoạ
+
+`app/static/illustrations/*.svg`, triết lý "Nét lặng" ở `PHILOSOPHY.md` cùng thư mục: vệt nền `--primary-soft`, một nét 1.75px `#0b2f73`, một điểm nhấn xanh PTIT, tối đa một màu nghĩa. Dùng cho trạng thái trống (`ui.empty`), đăng nhập, trang lỗi, ô kéo-thả file. Không đặt chữ trong hình.
+
+## 10. Thành phần mới
+
+- **Trạng thái trống** `ui.empty(hình, tiêu đề, câu)` + nút qua `{% call %}`: không bao giờ để một dòng chữ trơ.
+- **Ô số liệu** `ui.kpi(số, nhãn, icon, tone)`: tone `ok` / `warn` / `bad` / `muted` / `zero`. Dùng ở bước 5 và trang theo dõi.
+- **Thông báo nổi**: `ui.alert(..., "notice", flash=True)` hiện ở góc dưới, tự ẩn sau 5 giây. Lỗi và cảnh báo vẫn nằm ngay trong trang, cạnh chỗ cần sửa.
+- **Thanh 7 bước**: vòng icon, đường nối tô xanh lá theo tiến độ; dưới 760px đổi thành "Bước n/7 · tên" + thanh đoạn. Các lựa chọn đã xong hiện thành hàng thẻ nhỏ có link Sửa.
+- **Quay lại / Tiếp tục** dính đáy màn hình (`.wizard-nav`); nút Tiếp tục là nút chính khi bước đã đủ.
+- **Chọn bằng thẻ** (`.pick-card`): radio dạng thẻ có icon và dấu ✓.
+- **Ô kéo-thả file** (`.dropzone`): chọn hoặc thả là tải lên luôn; kèm "Tải file mẫu".
+- **Trang chủ** là bảng điều khiển: Đang gửi, Đang soạn dở, Gửi gần đây, Lối tắt; lần đầu dùng hiện "Bắt đầu trong 3 bước".
+
+## 11. Chuyển động
+
+Token `--t-fast` 150ms (hover, bấm), `--t-med` 240ms (xuất hiện), easing `--ease`. Nội dung trang hiện ra nhẹ (mờ → rõ, trượt 6px, so le 30ms); nút nhún 1px khi bấm; thẻ bấm được nổi 1px khi hover; thanh tiến độ và vòng tiến độ chạy mượt. Chỉ animate `opacity`/`transform`/màu; ngoại lệ duy nhất là độ dài thanh và vòng tiến độ. `prefers-reduced-motion: reduce` tắt hết.

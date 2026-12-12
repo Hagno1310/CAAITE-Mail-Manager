@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% import "components.html" as ui %}<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
@@ -12,6 +12,7 @@
   {% block head %}{% endblock %}
 </head>
 <body>
+  <script>document.documentElement.classList.add("js")</script>
   <a class="skip-link" href="#main">Bỏ qua tới nội dung</a>
   {% if settings.is_dev %}<div class="dev-banner" role="note">DEV MODE — mail không tới người nhận thật (mọi mail về {{ settings.dev_mail_redirect }})</div>{% endif %}
   <header class="site-header">
@@ -22,13 +23,14 @@
       {% if user %}
       {% set path = request.url.path %}
       <nav class="site-nav" aria-label="Chính">
-        <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>Hướng dẫn</a>
-        <a href="/campaigns"{% if path.startswith("/campaigns") %} aria-current="page"{% endif %}>Đợt gửi</a>
-        <a href="/templates"{% if path.startswith("/templates") %} aria-current="page"{% endif %}>Mẫu mail</a>
-        <a href="/suppressions"{% if path.startswith("/suppressions") %} aria-current="page"{% endif %}>Không nhận mail</a>
-        {% if is_admin(request) %}<a href="/accounts"{% if path.startswith("/accounts") %} aria-current="page"{% endif %}>Tài khoản</a>{% endif %}
+        {% set items = [("/", "home", "Trang chủ"), ("/campaigns", "send", "Đợt gửi"), ("/templates", "template", "Mẫu mail"),
+                        ("/suppressions", "ban", "Không nhận mail")] + ([("/accounts", "users", "Tài khoản")] if is_admin(request) else [])
+                        + [("/guide", "guide", "Hướng dẫn")] %}
+        {% for href, icon, label in items %}
+        <a href="{{ href }}"{% if path == href or (href != "/" and path.startswith(href)) %} aria-current="page"{% endif %}>{{ ui.icon(icon) }}{{ label }}</a>
+        {% endfor %}
       </nav>
-      <form class="site-user" method="post" action="/logout"><span class="user-email">{{ user }}</span> <button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
+      <form class="site-user" method="post" action="/logout"><span class="avatar" title="Đang đăng nhập: {{ user }}" aria-label="Đang đăng nhập: {{ user }}" role="img">{{ user[:1] | upper }}</span><button type="submit" class="btn-secondary btn-icon" title="Đăng xuất" aria-label="Đăng xuất">{{ ui.icon("logout") }}</button></form>
       {% endif %}
     </div>
   </header>

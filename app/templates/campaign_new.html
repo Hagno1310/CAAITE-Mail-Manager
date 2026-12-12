@@ -3,20 +3,32 @@
 {% block title %}Tạo đợt gửi · MailTools{% endblock %}
 {% block content %}
 {{ ui.back("/campaigns", "Đợt gửi") }}
-<h1>Tạo đợt gửi — Bước 1: chọn mẫu mail <a class="help" href="/#buoc-1" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 1">?</a></h1>
+<h1>Tạo đợt gửi</h1>
+<ol class="stepper" aria-label="Các bước" style="--done: 0">
+  {% for label, icon in ui.STEPS %}
+  <li{% if loop.first %} aria-current="step"{% endif %}><span class="step-inner"><span class="dot">{{ ui.icon(icon) }}</span><span class="label">{{ label }}</span></span></li>
+  {% endfor %}
+</ol>
+<p class="stepper-compact"><strong>Bước 1/7</strong> · Mẫu mail {{ ui.step_segments(0) }}</p>
+<section class="step current">
+<h2>{{ ui.icon("template", "icon-lg") }} Bước 1: chọn mẫu mail <a class="help" href="/guide#buoc-1" title="Hướng dẫn bước này" aria-label="Hướng dẫn bước 1">?</a></h2>
 {{ ui.alert(error, flash=True) }}
 {% if mail_templates %}
 <form method="post" action="/campaigns">
-  {{ ui.field("name", "Tên đợt gửi", hint="Để trống: tự đặt theo tên mẫu + ngày", attrs={"class": "w-md"}) }}
-  <fieldset>
-    <legend>Mẫu mail</legend>
+  <fieldset class="pick">
+    <legend class="sr-only">Mẫu mail</legend>
     {% for t in mail_templates %}
-      <label class="choice"><input type="radio" name="template_id" value="{{ t.id }}" required{% if mail_templates | length == 1 %} checked{% endif %}> <span>{{ t.name }} <span class="muted">— {{ t.subject | sample_subject }}</span></span></label>
+      <label class="pick-card"><input type="radio" name="template_id" value="{{ t.id }}" required{% if mail_templates | length == 1 %} checked{% endif %}>
+        <span class="pick-icon">{{ ui.icon("template", "icon-lg") }}</span>
+        <span><strong>{{ t.name }}</strong><span class="muted">{{ t.subject | sample_subject }}</span></span>
+        <span class="pick-check">{{ ui.icon("check") }}</span></label>
     {% endfor %}
   </fieldset>
-  <button type="submit">Tạo nháp và chọn khoá học →</button>
+  {{ ui.field("name", "Tên đợt gửi (không bắt buộc)", hint="Để trống: tự đặt theo tên mẫu + ngày. Người nhận không thấy tên này.", attrs={"class": "w-md"}) }}
+  <button type="submit" class="btn-lg">Tạo nháp và chọn khoá học {{ ui.icon("arrow-right") }}</button>
 </form>
 {% else %}
-<div class="card"><p>Chưa có mẫu mail đang dùng.</p><a class="btn" href="/templates/new">Tạo mẫu mail</a></div>
+{% call ui.empty("empty-templates", "Chưa có mẫu mail", "Tạo một mẫu mail trước, rồi quay lại đây.") %}<a class="btn" href="/templates/new">{{ ui.icon("plus") }} Tạo mẫu mail</a>{% endcall %}
 {% endif %}
+</section>
 {% endblock %}

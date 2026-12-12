@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% import "components.html" as ui %}
+{% block title %}Trang chủ · MailTools{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Hôm nay gửi mail gì?</h1>
+  <a class="btn btn-lg" href="/campaigns/new">{{ ui.icon("plus") }} Tạo đợt gửi</a>
+</div>
+
+{% if not drafts and not active and not recent %}
+<section class="card start">
+  <img src="/static/illustrations/empty-campaigns.svg" alt="" width="220" height="147">
+  <div>
+    <h2>Bắt đầu trong 3 bước</h2>
+    <ol class="start-steps">
+      <li class="{{ 'done' if template_count }}"><a href="/templates{{ '' if template_count else '/new' }}">{{ ui.icon("check" if template_count else "template") }}<span>Tạo mẫu mail</span></a></li>
+      <li><a href="/campaigns/new">{{ ui.icon("sheet") }}<span>Tạo đợt gửi, tải file Excel</span></a></li>
+      <li><span>{{ ui.icon("send") }}<span>Gửi thử, rồi gửi thật</span></span></li>
+    </ol>
+    <a href="/guide">{{ ui.icon("guide") }} Xem hướng dẫn có ảnh</a>
+  </div>
+</section>
+{% endif %}
+
+{% if active %}
+<h2>{{ ui.icon("send", "icon-lg") }} Đang gửi</h2>
+<div class="tiles">
+  {% for c in active %}
+  <a class="card card-link tile" href="/campaigns/{{ c.id }}">
+    <span class="tile-top"><strong>{{ c.name }}</strong>{% if c.status == "scheduled" and not c.started_at and c.scheduled_at %}<span class="badge badge-scheduled">{{ ui.icon("clock") }} {{ c.scheduled_at | vn_datetime }}</span>{% else %}{{ ui.badge(c.status) }}{% endif %}</span>
+    {{ ui.progress(c.delivered, c.total) }}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if drafts %}
+<h2>{{ ui.icon("edit", "icon-lg") }} Đang soạn dở</h2>
+<div class="tiles">
+  {% for d in drafts %}{% set n = ui.draft_step(d) | int %}
+  <a class="card card-link tile" href="/campaigns/{{ d.id }}">
+    <span class="tile-top"><strong>{{ d.name }}</strong></span>
+    <span class="muted">{{ ui.icon(ui.STEPS[n - 1][1]) }} Bước {{ n }}: {{ ui.STEPS[n - 1][0] }}</span>
+    {{ ui.step_segments(n - 1) }}
+    <span class="tile-cta">Làm tiếp {{ ui.icon("arrow-right") }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if recent %}
+<h2>{{ ui.icon("check-circle", "icon-lg") }} Gửi gần đây</h2>
+<div class="tiles">
+  {% for c in recent %}
+  <a class="card card-link tile" href="/campaigns/{{ c.id }}">
+    <span class="tile-top"><strong>{{ c.name }}</strong>{{ ui.badge(c.status) }}</span>
+    <span class="muted">{{ ui.icon("calendar") }} {{ (c.finished_at or c.started_at) | vn_datetime }} · {{ c.delivered }}/{{ c.total }} người</span>
+    {% if c.bounced %}<span class="muted">{{ ui.icon("alert-circle") }} {{ c.bounced }} địa chỉ hỏng</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>Lối tắt</h2>
+<div class="tiles shortcuts">
+  <a class="card card-link shortcut" href="/templates"><span class="shortcut-icon">{{ ui.icon("template", "icon-lg") }}</span><span><strong>Mẫu mail</strong><span class="muted">{{ template_count }} mẫu đang dùng</span></span></a>
+  <a class="card card-link shortcut" href="/suppressions"><span class="shortcut-icon">{{ ui.icon("ban", "icon-lg") }}</span><span><strong>Không nhận mail</strong><span class="muted">{{ suppression_count }} địa chỉ</span></span></a>
+  <a class="card card-link shortcut" href="/guide"><span class="shortcut-icon">{{ ui.icon("guide", "icon-lg") }}</span><span><strong>Hướng dẫn</strong><span class="muted">7 bước, có ảnh</span></span></a>
+</div>
+{% endblock %}

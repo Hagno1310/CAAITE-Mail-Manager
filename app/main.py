@@ -82,7 +82,39 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         return {"status": "ok", "db": "ok"}
 
     @app.get("/")
-    def index(request: Request, user: auth.CurrentUser):
-        return templates.TemplateResponse(request, "index.html", {"user": user})
+    def home(request: Request, user: auth.CurrentUser):
+        """Bảng điều khiển: việc đang dở, đang gửi, gửi gần đây. Lần đầu dùng: 3 bước bắt đầu."""
+        from sqlalchemy import func, select
+
+        from app.db import suppressions, templates as mail_templates_table
+        launched = campaigns.list_launched(engine)
+        with engine.connect() as c:
+            template_count = c.execute(select(func.count()).select_from(mail_templates_table)
+                                       .where(mail_templates_table.c.archived_at.is_(None))).scalar()
+            suppression_count = c.execute(select(func.count()).select_from(suppressions)).scalar()
+        return templates.TemplateResponse(request, "home.html", {
+            "user": user, "drafts": campaigns.list_drafts(engine)[:3],
+            "active": [c for c in launched if c["status"] in ("sending", "scheduled", "paused")],
+            "recent": [c for c in launched if c["status"] in ("done", "cancelled")][:3],
+            "template_count": template_count, "suppression_count": suppression_count})
+
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+    from fastapi.exception_handlers import http_exception_handler
+
+    ERROR_TITLES = {403: "Bạn không có quyền xem trang này", 404: "Không tìm thấy trang",
+                    409: "Đợt gửi này không còn sửa được"}
+
+    @app.exception_handler(StarletteHTTPException)
+    async def friendly_errors(request: Request, exc: StarletteHTTPException):
+        """Trình duyệt: trang lỗi có hình và nút về trang chủ. Request khác (fetch, webhook): JSON như mặc định."""
+        if exc.status_code not in ERROR_TITLES or "text/html" not in request.headers.get("accept", ""):
+            return await http_exception_handler(request, exc)
+        detail = exc.detail if isinstance(exc.detail, str) and exc.detail not in ("Not Found", "Forbidden", "Conflict") else ""
+        return templates.TemplateResponse(request, "error.html", {"title": ERROR_TITLES[exc.status_code], "detail": detail},
+                                          status_code=exc.status_code)
+
+    @app.get("/guide")
+    def guide(request: Request, user: auth.CurrentUser):
+        return templates.TemplateResponse(request, "guide.html", {"user": user})
 
     return app

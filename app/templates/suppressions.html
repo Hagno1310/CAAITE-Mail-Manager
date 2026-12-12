@@ -3,12 +3,12 @@
 {% block title %}Không nhận mail nữa · MailTools{% endblock %}
 {% block content %}
 <h1>Không nhận mail nữa</h1>
-<p class="muted">Các địa chỉ dưới đây <strong>không bao giờ</strong> được gửi mail: người tự huỷ nhận, địa chỉ hỏng (mail bị trả về), người báo spam, hoặc do Trung tâm thêm tay. Mọi đợt gửi tự động bỏ qua các địa chỉ này.</p>
+<p class="muted">Các địa chỉ này <strong>không bao giờ</strong> nhận mail — mọi đợt gửi tự bỏ qua.</p>
 {{ ui.alert(error, "warning", flash=True) }}
 {{ ui.alert(notice, "notice", flash=True) }}
 
 <details class="card"{% if error %} open{% endif %}>
-  <summary><strong>+ Thêm email vào danh sách</strong></summary>
+  <summary>{{ ui.icon("plus", "toggle") }} Thêm email vào danh sách</summary>
   <form method="post" action="/suppressions">
     <div class="field">
       <label for="emails">Email (mỗi dòng một địa chỉ, hoặc cách nhau bởi dấu phẩy)</label>
@@ -20,7 +20,7 @@
 </details>
 
 <form method="get" action="/suppressions" class="actions">
-  <input type="search" name="q" value="{{ q }}" placeholder="Tìm theo email…" aria-label="Tìm theo email" class="w-md">
+  <span class="search">{{ ui.icon("search") }}<input type="search" name="q" value="{{ q }}" placeholder="Tìm theo email…" aria-label="Tìm theo email"></span>
   <select name="reason" aria-label="Lọc theo lý do">
     <option value="">Mọi lý do ({{ counts.values() | sum }})</option>
     {% for key, label in labels.items() %}<option value="{{ key }}" {{ "selected" if reason == key }}>{{ label }} ({{ counts.get(key, 0) }})</option>{% endfor %}
@@ -41,7 +41,7 @@
       <td>{{ r.detail or "" }}</td>
       <td>{{ r.created_at | vn_datetime }}</td>
       <td><form class="inline" method="post" action="/suppressions/delete" onsubmit='return confirm({{ ("Gỡ " ~ r.email ~ " khỏi danh sách? Địa chỉ này sẽ nhận mail ở các đợt gửi sau.") | tojson }})'>
-        <input type="hidden" name="email" value="{{ r.email }}"><button type="submit" class="btn-danger btn-sm">Gỡ khỏi danh sách</button></form></td>
+        <input type="hidden" name="email" value="{{ r.email }}"><button type="submit" class="btn-danger btn-sm">{{ ui.icon("x") }} Gỡ</button></form></td>
     </tr>
   {% endfor %}
   </tbody>
@@ -49,6 +49,7 @@
 </div>
 {% if rows | length == page_size %}<p class="muted">Hiện {{ page_size }} địa chỉ mới nhất — dùng ô tìm kiếm để tìm địa chỉ cụ thể.</p>{% endif %}
 {% else %}
-<div class="card"><p>{{ "Không tìm thấy địa chỉ nào." if q or reason else "Danh sách đang trống." }}</p></div>
+{% if q or reason %}{% call ui.empty("error", "Không tìm thấy địa chỉ nào", "Thử từ khoá khác hoặc bỏ lọc.") %}<a class="btn btn-secondary" href="/suppressions">Bỏ lọc</a>{% endcall %}
+{% else %}{% call ui.empty("sent", "Danh sách đang trống", "Chưa ai huỷ nhận mail hay bị trả mail.") %}{% endcall %}{% endif %}
 {% endif %}
 {% endblock %}

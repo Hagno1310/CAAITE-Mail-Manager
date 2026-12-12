@@ -281,9 +281,36 @@ def parse_test_addresses(text: str) -> list[str] | None:
     return addresses
 
 
+SAMPLE_ROWS = [["Email", "Họ và tên", "Lớp"],
+               ["sv.nguyenvana@stu.ptit.edu.vn", "Nguyễn Văn A", "D21CQCN01"],
+               ["sv.tranthib@stu.ptit.edu.vn", "Trần Thị B", "D22CQAT02"]]
+
+
+def sample_xlsx() -> bytes:
+    """File Excel mẫu cho bước 3: dòng đầu là tên cột, có cột Email."""
+    import io
+
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Người nhận"
+    for row in SAMPLE_ROWS:
+        ws.append(row)
+    for col, width in zip("ABC", (34, 22, 14)):
+        ws.column_dimensions[col].width = width
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 def build_router(templates: Jinja2Templates) -> APIRouter:
     router = APIRouter(prefix="/campaigns")
     table = campaigns_table
+
+    @router.get("/sample.xlsx")
+    def sample_file():
+        return Response(sample_xlsx(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": "attachment; filename=\"danh-sach-nguoi-nhan-mau.xlsx\""})
 
     def draft_or_409(request: Request, campaign_id: int) -> dict:
         campaign = get_campaign(request.app.state.engine, campaign_id)

@@ -2,10 +2,11 @@
 {% import "components.html" as ui %}
 {% block title %}Đăng nhập · MailTools{% endblock %}
 {% block content %}
-<div class="card narrow">
-  <h1>Đăng nhập</h1>
+<div class="card login">
+  <img src="/static/illustrations/login.svg" alt="" width="240" height="160">
+  <h1>Đăng nhập MailTools</h1>
   {{ ui.alert(error, flash=True) }}
-  <p class="muted">Dùng tài khoản Google đã được cấp quyền. Chưa có quyền? Nhờ quản trị MailTools thêm email của bạn.</p>
-  <a class="btn" href="/login/google">Đăng nhập bằng Google</a>
+  <a class="btn btn-lg" href="/login/google">{{ ui.icon("mail") }} Đăng nhập bằng Google</a>
+  <p class="muted">Chưa có quyền? Nhờ quản trị viên cấp quyền cho email của bạn.</p>
 </div>
 {% endblock %}

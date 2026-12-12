@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ title }} · MailTools{% endblock %}
+{% block content %}
+{% call ui.empty("error", title, detail) %}<a class="btn" href="/">{{ ui.icon("home") }} Về trang chủ</a>{% endcall %}
+{% endblock %}

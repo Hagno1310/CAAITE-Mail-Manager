@@ -1,18 +1,33 @@
 {# Component dùng chung (DESIGN.md mục 5). Dùng: {% import "components.html" as ui %} rồi {{ ui.alert(...) }}. #}
 
 {# flash=True: thông báo sau khi gửi form — trang tự đưa focus tới đây. #}
+{# Thông báo thành công sau khi gửi form (flash + notice) nổi ở góc dưới và tự ẩn; lỗi/cảnh báo nằm trong trang. #}
 {% macro alert(message, kind="error", flash=False) -%}
-{% if message %}<p class="{{ kind }}" role="{{ 'alert' if kind in ('error', 'warning') else 'status' }}"{% if flash %} tabindex="-1" data-flash{% endif %}>{{ message }}</p>{% endif %}
+{% if message %}{% set toast = flash and kind == "notice" %}<p class="{{ kind }}{{ ' toast' if toast }}" role="{{ 'alert' if kind in ('error', 'warning') else 'status' }}"{% if flash and not toast %} tabindex="-1" data-flash{% endif %}>{% if toast %}{{ icon("check-circle") }}<span>{{ message }}</span>{% else %}{{ message }}{% endif %}</p>{% endif %}
+{%- endmacro %}
+
+{# Icon trong /static/icons.svg (danh sách id ở đó). Trang trí: ẩn khỏi trình đọc màn hình. #}
+{% macro icon(name, cls="") -%}
+<svg class="icon{{ ' ' ~ cls if cls }}" aria-hidden="true" focusable="false"><use href="/static/icons.svg#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{# Trạng thái trống: hình minh hoạ (static/illustrations) + tiêu đề + một câu + nút (HTML tuỳ ý qua caller). #}
+{% macro empty(illustration, title, text="") -%}
+<div class="card empty">
+  <img src="/static/illustrations/{{ illustration }}.svg" alt="" width="200" height="133">
+  <div><h3>{{ title }}</h3>{% if text %}<p>{{ text }}</p>{% endif %}{% if caller %}{{ caller() }}{% endif %}</div>
+</div>
 {%- endmacro %}
 
 {% macro back(url, label) -%}
-<a class="back" href="{{ url }}">← {{ label }}</a>
+<a class="back" href="{{ url }}">{{ icon("arrow-left") }} {{ label }}</a>
 {%- endmacro %}
 
 {# Nút POST một phát (Xoá, Lưu trữ, Tạm dừng…). kind: primary | secondary | danger #}
-{% macro action(url, label, kind="secondary", confirm=None, small=False) -%}
+{# label: tên đọc cho trình đọc màn hình khi nút chỉ có icon. #}
+{% macro action(url, text, kind="secondary", confirm=None, small=False, label=None) -%}
 <form class="inline" method="post" action="{{ url }}"{% if confirm %} onsubmit='return confirm({{ confirm | tojson }})'{% endif %}>
-  <button type="submit" class="{{ 'btn-' ~ kind if kind != 'primary' else '' }}{{ ' btn-sm' if small }}">{{ label }}</button>
+  <button type="submit" class="{{ 'btn-' ~ kind if kind != 'primary' else '' }}{{ ' btn-sm' if small }}"{% if label %} aria-label="{{ label }}" title="{{ label }}"{% endif %}>{{ text }}</button>
 </form>
 {%- endmacro %}
 
@@ -31,4 +46,26 @@
   <input id="{{ id }}" name="{{ name }}" value="{{ value }}" type="{{ type }}"{% for k, v in attrs.items() %}{% if v is sameas true %} {{ k }}{% elif v is not sameas false %} {{ k }}="{{ v }}"{% endif %}{% endfor %}>
   {% if hint %}<span class="hint">{{ hint }}</span>{% endif %}
 </div>
+{%- endmacro %}
+
+{# 7 bước của đợt gửi: (tên, icon) — dùng cho thanh bước, trang chủ, danh sách nháp. #}
+{% set STEPS = [("Mẫu mail", "template"), ("Khoá học", "course"), ("Người nhận", "sheet"), ("Ghép thông tin", "braces"),
+                ("Kiểm tra", "list-check"), ("Xem trước & gửi thử", "eye"), ("Xác nhận gửi", "send")] %}
+
+{# Bước hiện tại của một nháp (1–7). #}
+{% macro draft_step(d) -%}{{ 7 if d.test_hash else d.wizard_step }}{%- endmacro %}
+
+{# Thanh 7 đoạn, n đoạn đầu đã xong. #}
+{% macro step_segments(n) -%}
+<span class="segments" role="img" aria-label="Bước {{ n }}/7">{% for i in range(1, 8) %}<span class="{{ 'on' if i <= n }}"></span>{% endfor %}</span>
+{%- endmacro %}
+
+{% macro progress(done, total, label="Đã gửi") -%}
+{% set pct = (100 * done / total) | round | int if total else 0 %}
+<div class="progress"><div class="bar" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ label }} {{ done }}/{{ total }}"><span style="width:{{ pct }}%"></span></div><small>{{ done }}/{{ total }}</small></div>
+{%- endmacro %}
+
+{# Ô số liệu: số lớn + nhãn + icon. tone: ok | warn | bad | muted | zero | info #}
+{% macro kpi(value, label, icon_name, tone="info", id=None) -%}
+<div class="kpi kpi-{{ tone }}"><span class="kpi-icon">{{ icon(icon_name) }}</span><span><b{% if id %} id="{{ id }}"{% endif %}>{{ value }}</b><span>{{ label }}</span></span></div>
 {%- endmacro %}
