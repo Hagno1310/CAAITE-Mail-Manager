@@ -1,5 +1,20 @@
 # Triển khai prod và vận hành
 
+## Cách nhanh (khuyên dùng)
+
+Trên server có Docker + git, tên miền đã trỏ về IP server, mở cổng 80/443:
+
+```bash
+git clone https://github.com/Hagno1310/CAAITE-Mail-Manager.git mailtools && cd mailtools
+./deploy.sh            # lần đầu: hỏi thông tin, tự sinh khoá bí mật, chạy cụm prod ở chế độ dev, kiểm tra checklist
+```
+
+Cập nhật bản mới: `git pull && ./deploy.sh`. Khi checklist không còn mục ✗ và đã gửi thử OK: `./deploy.sh --prod` (gõ `prod` để xác nhận) — từ đây mail tới người nhận thật.
+
+Kiểm tra checklist SPEC mục 10 bất cứ lúc nào: `docker compose -f docker-compose.prod.yml exec app python -m app.preflight` — in ✓ đạt / ✗ chưa đạt (kèm cách sửa) / • cần xem tay trên AWS hoặc hộp thư.
+
+Phần dưới đây là các bước chi tiết mà `deploy.sh` làm thay, để tra cứu khi cần làm tay.
+
 Một server Linux có Docker, một subdomain (ví dụ `mail.ptitai.org`). Compose prod gồm 4 container: `app`, `db` (Postgres), `caddy` (HTTPS tự động), `backup` (sao lưu hằng ngày).
 
 ## 1. Chuẩn bị (làm một lần)

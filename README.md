@@ -12,8 +12,11 @@ docker compose up --build # migration tự chạy, app ở http://localhost:8000
 ## Chạy ở server (prod)
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build   # app + Postgres + Caddy HTTPS + backup hằng ngày
+./deploy.sh          # lần đầu hỏi thông tin + tạo .env; sau đó: git pull && ./deploy.sh
+./deploy.sh --prod   # khi checklist SPEC mục 10 đã đạt: bật gửi thật
 ```
+
+Cụm prod: app + Postgres + Caddy HTTPS + backup hằng ngày. Kiểm tra checklist: `docker compose -f docker-compose.prod.yml exec app python -m app.preflight`.
 
 Cấu hình, chuyển dev → prod, sao lưu/khôi phục, cập nhật: [docs/DEPLOY.md](docs/DEPLOY.md).
 
