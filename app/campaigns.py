@@ -491,7 +491,9 @@ def build_router(templates: Jinja2Templates) -> APIRouter:
         if image_error:  # thông báo một lần, không lưu vào dữ liệu khoá học đã chốt
             request.session["flash_error"] = f"Không tải được ảnh khoá học: {image_error} — mail sẽ không có ảnh khoá học."
         update_draft(request, campaign["id"], *conditions, course_id=course.id, course_snapshot=snapshot,
-                     wizard_step=func.greatest(table.c.wizard_step, 3))
+                     # Đã có file (tải lên lúc còn ở bước 2, vd. từ tab khác) thì đi tiếp được tới bước 4.
+                     wizard_step=func.greatest(table.c.wizard_step,
+                                               case((table.c.upload_name.is_not(None), 4), else_=3)))
         return RedirectResponse(f"/campaigns/{campaign['id']}", status_code=303)
 
     @router.post("/{campaign_id:int}/course")

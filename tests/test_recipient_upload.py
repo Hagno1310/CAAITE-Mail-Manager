@@ -105,3 +105,12 @@ def test_uploaded_file_is_never_spooled_to_disk():
 
     from app import recipients
     assert MultiPartParser.spool_max_size > recipients.MAX_BYTES
+
+
+def test_file_uploaded_before_course_is_chosen_still_lets_user_continue(client):
+    """Hai tab: tab cũ còn form tải file khi bản nháp mới ở bước 2. Chọn khoá sau đó không được kẹt ở bước 3."""
+    cid = new_draft(client, new_template(client))
+    upload(client, cid, "ds.csv", csv_bytes("Email,Họ và tên\nan@stu.ptit.edu.vn,An\n"))
+    client.post(f"/campaigns/{cid}/course", data={"course_id": 7})
+    page = client.get(f"/campaigns/{cid}?step=3").text
+    assert "Tiếp tục →" in page
